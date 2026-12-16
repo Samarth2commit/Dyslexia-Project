@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --ryze-sidebar: #0f2119;
+    --ryze-canvas: #fbf8f1;
+    --ryze-surface: #ffffff;
+    --ryze-surface-soft: #f4efe4;
+    --ryze-hero-start: #13281f;
+    --ryze-hero-end: #1b362a;
+    --ryze-border: #e6e0d4;
+    --ryze-ink: #11221a;
+    --ryze-muted: #5a6b61;
+    --ryze-gold: #f3c853;
+    --ryze-gold-deep: #d99b26;
+    --ryze-terracotta: #d97757;
+    --ryze-sage-pill: #dce8d5;
+    --ryze-sage: #2f6b4f;
+  }
+
+  html {
+    background-color: var(--ryze-canvas);
+    color: var(--ryze-ink);
+    color-scheme: light;
+  }
+
+  body {
+    background-color: var(--ryze-canvas);
+    color: var(--ryze-ink);
+    font-family: var(--font-jakarta), var(--font-lexend), system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+/* Custom subtle scrollbars matching Ryze warm cream UI */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #fbf8f1;
+}
+::-webkit-scrollbar-thumb {
+  background: #d8d1c3;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #bfb6a4;
+}
+
+@keyframes calm-pulse {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+.animate-calm-pulse {
+  animation: calm-pulse 4s ease-in-out infinite;
+}
