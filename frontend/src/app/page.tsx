@@ -119,6 +119,17 @@ export default function HomePage() {
   const [calendarPlans, setCalendarPlans] = useState<CalendarPlanEntry[]>([]);
   const [gamification, setGamification] = useState<GamificationSummary>(DEFAULT_GAMIFICATION);
   const [showMascotDrawer, setShowMascotDrawer] = useState<boolean>(false);
+  const [mascotPos, setMascotPos] = useState<{ x: number; y: number } | null>(null);
+  const suppressMascotClickRef = React.useRef<boolean>(false);
+  const mascotDragRef = React.useRef<{
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+    width: number;
+    height: number;
+    moved: boolean;
+  } | null>(null);
 
   const [wellbeingState, setWellbeingState] = useState<WellbeingResponse | null>(null);
   const [homeMood, setHomeMood] = useState<"rough" | "low" | "okay" | "good" | "great">("good");
@@ -419,59 +430,92 @@ export default function HomePage() {
 
       {/* Main Content Shell */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Global Navbar with Search + Global Mascot */}
-        <header className="sticky top-0 z-30 bg-[#FBF8F1]/90 backdrop-blur-md border-b border-[#E6E0D4] px-4 sm:px-8 py-3 flex items-center justify-between gap-3">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void handleTopicSearch(topicInput);
+        {/* Floating Draggable Global Mascot Overlay (move freely anywhere on screen) */}
+        <div
+          style={
+            mascotPos
+              ? { left: mascotPos.x, top: mascotPos.y }
+              : { top: 16, right: 20 }
+          }
+          onPointerDown={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            mascotDragRef.current = {
+              startX: e.clientX,
+              startY: e.clientY,
+              origX: rect.left,
+              origY: rect.top,
+              width: rect.width,
+              height: rect.height,
+              moved: false,
+            };
+          }}
+          onPointerMove={(e) => {
+            const d = mascotDragRef.current;
+            if (!d) return;
+            const dx = e.clientX - d.startX;
+            const dy = e.clientY - d.startY;
+            if (!d.moved && (Math.abs(dx) > 5 || Math.abs(dy) > 5)) {
+              d.moved = true;
+              if (!e.currentTarget.hasPointerCapture(e.pointerId)) {
+                e.currentTarget.setPointerCapture(e.pointerId);
+              }
+            }
+            if (!d.moved) return;
+            const maxX = Math.max(8, window.innerWidth - d.width - 8);
+            const maxY = Math.max(8, window.innerHeight - d.height - 8);
+            setMascotPos({
+              x: Math.min(maxX, Math.max(8, d.origX + dx)),
+              y: Math.min(maxY, Math.max(8, d.origY + dy)),
+            });
+          }}
+          onPointerUp={(e) => {
+            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+              e.currentTarget.releasePointerCapture(e.pointerId);
+            }
+            const wasMoved = mascotDragRef.current?.moved ?? false;
+            suppressMascotClickRef.current = wasMoved;
+            mascotDragRef.current = null;
+          }}
+          className="fixed z-30 flex items-center gap-2.5 select-none touch-none cursor-grab active:cursor-grabbing"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              if (suppressMascotClickRef.current) {
+                suppressMascotClickRef.current = false;
+                return;
+              }
+              setDyslexicMode((v) => !v);
             }}
-            className="flex-1 max-w-xl flex items-center gap-2 bg-white border border-[#E6E0D4] rounded-full px-4 py-2"
+            className="md:hidden px-3 py-1.5 rounded-full bg-[#F3C853] text-[#11221A] text-[11px] font-bold shadow-md"
           >
-            <Search className="w-4 h-4 text-[#5A6B61] shrink-0" />
-            <input
-              type="text"
-              value={topicInput}
-              onChange={(e) => setTopicInput(e.target.value)}
-              placeholder="Search any topic (e.g., Photosynthesis, Gravitation, GenAI)…"
-              className="w-full bg-transparent text-xs sm:text-sm text-[#11221A] outline-none"
-            />
-            <button
-              type="submit"
-              className="px-3.5 py-1 rounded-full bg-[#13281F] text-[#FBF8F1] text-xs font-bold cursor-pointer shrink-0"
-            >
-              Learn
-            </button>
-          </form>
+            {dyslexicMode ? "Dyslexia ON" : "Dyslexia OFF"}
+          </button>
 
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setDyslexicMode((v) => !v)}
-              className="md:hidden px-3 py-1.5 rounded-full bg-[#F3C853] text-[#11221A] text-[11px] font-bold"
-            >
-              {dyslexicMode ? "Dyslexia ON" : "Dyslexia OFF"}
-            </button>
-
-            {/* Global Top-Right Mascot Button */}
-            <button
-              type="button"
-              onClick={() => setShowMascotDrawer(true)}
-              className="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-white border border-[#E6E0D4] hover:border-[#2F6B4F] transition-all cursor-pointer shadow-sm"
-              title="Open Streak Heatmap & Progress"
-            >
-              <MascotAvatar mood={gamification.mascot_state} size={34} />
-              <div className="hidden sm:block text-left">
-                <p className="text-xs font-extrabold text-[#11221A] leading-none">
-                  {gamification.active_streak}d Streak
-                </p>
-                <p className="text-[10px] text-[#5A6B61]">
-                  {gamification.streak_freezes} Freeze · {gamification.total_learning_hours}h
-                </p>
-              </div>
-            </button>
-          </div>
-        </header>
+          {/* Global Mascot Button (Drag anywhere, Click to open Streak Drawer) */}
+          <button
+            type="button"
+            onClick={() => {
+              if (suppressMascotClickRef.current) {
+                suppressMascotClickRef.current = false;
+                return;
+              }
+              setShowMascotDrawer(true);
+            }}
+            className="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-white/95 backdrop-blur-md border border-[#E6E0D4] hover:border-[#2F6B4F] transition-colors cursor-grab active:cursor-grabbing shadow-md"
+            title="Drag anywhere or click to open Streak Heatmap & Progress"
+          >
+            <MascotAvatar mood={gamification.mascot_state} size={34} />
+            <div className="hidden sm:block text-left">
+              <p className="text-xs font-extrabold text-[#11221A] leading-none">
+                {gamification.active_streak}d Streak
+              </p>
+              <p className="text-[10px] text-[#5A6B61]">
+                {gamification.streak_freezes} Freeze · {gamification.total_learning_hours}h
+              </p>
+            </div>
+          </button>
+        </div>
 
         {/* Gentle 45-Min Session Break Prompt */}
         {showBreakPrompt && (
