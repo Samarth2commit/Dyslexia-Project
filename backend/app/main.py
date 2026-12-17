@@ -9,6 +9,7 @@ from app.db import db
 from app.models import HealthResponse
 from app.routes.concepts import router as concepts_router
 from app.routes.exam_bridge import router as exam_bridge_router
+from app.routes.platform import router as platform_router
 from app.routes.signals import router as signals_router
 
 logging.basicConfig(
@@ -33,6 +34,7 @@ app.add_middleware(
 app.include_router(concepts_router)
 app.include_router(signals_router)
 app.include_router(exam_bridge_router)
+app.include_router(platform_router)
 
 
 @app.get("/health", response_model=HealthResponse, tags=["health"])

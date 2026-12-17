@@ -1,320 +1,353 @@
 "use client";
 
-import React from "react";
+import React, { useMemo, useState } from "react";
 import {
-  Network,
-  AlertCircle,
   CheckCircle2,
-  Sparkles,
-  Headphones,
-  Eye,
-  BookOpen,
+  Lock,
   ArrowRight,
+  Compass,
+  BookOpen,
+  Sparkles,
 } from "lucide-react";
-import { ConceptNode, MasteryState, MasteryStatus } from "@/types/udl";
+import {
+  ConceptNode,
+  MasteryState,
+  SyllabusData,
+  SyllabusTopic,
+} from "@/types/udl";
+import { MascotAvatar } from "@/components/MascotDrawer";
 
 interface UnderstandingGraphProps {
   concepts: ConceptNode[];
   masteryStates: MasteryState[];
   selectedConceptId: string;
+  syllabus?: SyllabusData | null;
+  completedTopicIds?: string[];
   onSelectConcept: (conceptId: string) => void;
   onOpenInReader: (conceptId: string) => void;
+  onStartSyllabusTopic?: (topic: SyllabusTopic, subjectName: string, unitTitle: string) => void;
 }
-
-const STATUS_META: Record<
-  MasteryStatus,
-  { label: string; dot: string; badge: string; border: string }
-> = {
-  "exam-ready": {
-    label: "Exam-Ready",
-    dot: "bg-[#2F6B4F]",
-    badge: "bg-[#DCE8D5] text-[#11221A] border-[#B8CFA9]",
-    border: "border-[#2F6B4F]",
-  },
-  recovering: {
-    label: "Recovering",
-    dot: "bg-[#D99B26]",
-    badge: "bg-[#F3C853]/25 text-[#11221A] border-[#D99B26]/50",
-    border: "border-[#D99B26]",
-  },
-  exploring: {
-    label: "Exploring",
-    dot: "bg-[#D97757]",
-    badge: "bg-[#D97757]/15 text-[#11221A] border-[#D97757]/40",
-    border: "border-[#D97757]",
-  },
-  "gap-detected": {
-    label: "Prerequisite Gap",
-    dot: "bg-[#C2410C]",
-    badge: "bg-[#C2410C]/15 text-[#7C2D12] border-[#C2410C]/40",
-    border: "border-[#C2410C]",
-  },
-};
 
 export function UnderstandingGraph({
   concepts,
   masteryStates,
   selectedConceptId,
+  syllabus,
+  completedTopicIds = [],
   onSelectConcept,
   onOpenInReader,
+  onStartSyllabusTopic,
 }: UnderstandingGraphProps) {
-  const selectedConcept =
-    concepts.find((c) => c.id === selectedConceptId) ?? concepts[0];
-  const selectedMastery = masteryStates.find(
-    (m) => m.conceptId === selectedConcept.id
+  const subjects = syllabus?.subjects ?? [];
+  const [selectedSubjectId, setSelectedSubjectId] = useState<string>(
+    subjects[0]?.id ?? ""
+  );
+  const [viewMode, setViewMode] = useState<"journey" | "syllabus">("journey");
+
+  const activeSubject = useMemo(
+    () => subjects.find((s) => s.id === selectedSubjectId) ?? subjects[0] ?? null,
+    [subjects, selectedSubjectId]
   );
 
-  const prereqNodes = selectedConcept.prerequisiteIds
-    .map((pid) => ({
-      concept: concepts.find((c) => c.id === pid),
-      mastery: masteryStates.find((m) => m.conceptId === pid),
-    }))
-    .filter((item) => item.concept);
+  // Build ordered journey nodes from activeSubject or fallback to concepts
+  const journeyNodes = useMemo(() => {
+    if (activeSubject) {
+      const list: {
+        id: string;
+        title: string;
+        summary: string;
+        unitTitle: string;
+        prerequisites: string[];
+        estimatedMinutes: number;
+        raw?: SyllabusTopic;
+      }[] = [];
+      for (const unit of activeSubject.units) {
+        for (const t of unit.topics) {
+          list.push({
+            id: t.id,
+            title: t.title,
+            summary: t.summary,
+            unitTitle: unit.title,
+            prerequisites: t.prerequisites ?? [],
+            estimatedMinutes: t.estimated_minutes ?? 25,
+            raw: t,
+          });
+        }
+      }
+      return list;
+    }
 
-  const unreadyPrereq = prereqNodes.find(
-    (p) => p.mastery?.status !== "exam-ready"
-  );
+    return concepts.map((c) => ({
+      id: c.id,
+      title: c.title,
+      summary: c.plainSummary,
+      unitTitle: c.unit ?? "Core Unit",
+      prerequisites: c.prerequisiteIds ?? [],
+      estimatedMinutes: 20,
+      raw: undefined,
+    }));
+  }, [activeSubject, concepts]);
+
+  const completedSet = useMemo(() => {
+    const s = new Set(completedTopicIds);
+    for (const m of masteryStates) {
+      if (m.status === "exam-ready") s.add(m.conceptId);
+    }
+    return s;
+  }, [completedTopicIds, masteryStates]);
+
+  const currentNodeIndex = useMemo(() => {
+    const idx = journeyNodes.findIndex((n) => !completedSet.has(n.id));
+    return idx === -1 ? Math.max(0, journeyNodes.length - 1) : idx;
+  }, [journeyNodes, completedSet]);
+
+  const handleOpenNode = (node: (typeof journeyNodes)[number]) => {
+    const prereqUnmet = node.prerequisites.find((pid) => !completedSet.has(pid));
+    if (prereqUnmet) return;
+    if (node.raw && activeSubject && onStartSyllabusTopic) {
+      onStartSyllabusTopic(node.raw, activeSubject.name, node.unitTitle);
+    } else {
+      onSelectConcept(node.id);
+      onOpenInReader(node.id);
+    }
+  };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#DCE8D5] text-[#11221A] text-xs font-medium mb-2.5">
-            <Network className="w-3.5 h-3.5 text-[#2F6B4F]" />
-            Understanding Graph &amp; Implicit Signals
+            <Compass className="w-3.5 h-3.5 text-[#2F6B4F]" />
+            {syllabus?.board_name || "Structured Syllabus & Journey Map"}
           </span>
           <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#11221A]">
-            Concept Mastery &amp; Prerequisite Map
+            Your Guided Learning Journey
             <span className="text-[#D97757]">.</span>
           </h2>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-[#5A6B61]">
-          {(["exam-ready", "recovering", "exploring"] as MasteryStatus[]).map(
-            (st) => (
-              <span key={st} className="inline-flex items-center gap-1.5">
-                <span className={`w-2.5 h-2.5 rounded-full ${STATUS_META[st].dot}`} />
-                {STATUS_META[st].label}
-              </span>
-            )
-          )}
+        <div className="inline-flex rounded-full bg-white border border-[#E6E0D4] p-1">
+          <button
+            type="button"
+            onClick={() => setViewMode("journey")}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+              viewMode === "journey"
+                ? "bg-[#13281F] text-[#FBF8F1]"
+                : "text-[#5A6B61] hover:text-[#11221A]"
+            }`}
+          >
+            Visual Journey Map
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("syllabus")}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+              viewMode === "syllabus"
+                ? "bg-[#13281F] text-[#FBF8F1]"
+                : "text-[#5A6B61] hover:text-[#11221A]"
+            }`}
+          >
+            Subject → Unit → Topic
+          </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Interactive Node Graph Canvas */}
-        <div className="lg:col-span-7 rounded-3xl bg-white border border-[#E6E0D4] p-6 relative overflow-hidden min-h-[360px] shadow-[0_2px_12px_rgba(17,34,26,0.03)]">
-          <p className="text-xs text-[#5A6B61] mb-4">
-            Click any concept node to inspect prerequisite links and adaptive modality signals.
-          </p>
+      {/* Subject Pills */}
+      {subjects.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {subjects.map((subj) => {
+            const active = activeSubject?.id === subj.id;
+            return (
+              <button
+                key={subj.id}
+                type="button"
+                onClick={() => setSelectedSubjectId(subj.id)}
+                className={`px-3.5 py-2 rounded-full text-xs font-bold border transition-all cursor-pointer ${
+                  active
+                    ? "bg-[#13281F] border-[#13281F] text-[#F3C853]"
+                    : "bg-white border-[#E6E0D4] text-[#11221A] hover:border-[#2F6B4F]"
+                }`}
+              >
+                {subj.name}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
-          <div className="relative w-full h-[290px] rounded-2xl bg-[#FBF8F1] border border-[#E6E0D4] overflow-hidden">
-            <div
-              className="absolute inset-0 opacity-45"
-              style={{
-                backgroundImage:
-                  "radial-gradient(#D5CEBE 1px, transparent 1px)",
-                backgroundSize: "20px 20px",
-              }}
-            />
+      {viewMode === "journey" ? (
+        /* Byju's-style Connected Circular Nodes / Spheres with Mascot advancing */
+        <div className="rounded-3xl bg-gradient-to-b from-[#FFFFFF] to-[#F4EFE4] border border-[#E6E0D4] p-6 sm:p-8 shadow-[0_2px_12px_rgba(17,34,26,0.03)]">
+          <div className="flex items-center justify-between mb-6">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-[#2F6B4F]">
+                {activeSubject?.name || "Learning Path"}
+              </p>
+              <p className="text-xs text-[#5A6B61]">
+                Sprout advances along each sphere as you complete prerequisites.
+              </p>
+            </div>
+            <span className="text-xs font-bold px-3 py-1 rounded-full bg-[#DCE8D5] text-[#11221A]">
+              {journeyNodes.filter((n) => completedSet.has(n.id)).length} / {journeyNodes.length} Completed
+            </span>
+          </div>
 
-            <svg
-              viewBox="0 0 100 100"
-              preserveAspectRatio="none"
-              className="absolute inset-0 w-full h-full pointer-events-none"
-            >
-              {concepts.map((node) =>
-                node.prerequisiteIds.map((pid) => {
-                  const parent = concepts.find((c) => c.id === pid);
-                  if (!parent) return null;
-                  const isHighlighted =
-                    selectedConcept.id === node.id ||
-                    selectedConcept.id === parent.id;
-                  return (
-                    <line
-                      key={`${pid}-${node.id}`}
-                      x1={parent.position.x + 12}
-                      y1={parent.position.y + 4}
-                      x2={node.position.x + 2}
-                      y2={node.position.y + 4}
-                      stroke={isHighlighted ? "#2F6B4F" : "#CFC7B6"}
-                      strokeWidth={isHighlighted ? "0.8" : "0.45"}
-                      strokeDasharray={isHighlighted ? "none" : "1.5 1.5"}
-                    />
-                  );
-                })
-              )}
-            </svg>
+          <div className="relative flex flex-col items-center gap-6 py-2">
+            {journeyNodes.map((node, idx) => {
+              const isDone = completedSet.has(node.id);
+              const isCurrent = idx === currentNodeIndex && !isDone;
+              const unmetPrereqId = node.prerequisites.find((pid) => !completedSet.has(pid));
+              const unmetTitle = unmetPrereqId
+                ? journeyNodes.find((x) => x.id === unmetPrereqId)?.title || unmetPrereqId
+                : "";
+              const isLocked = Boolean(unmetPrereqId);
+              const offsetClass =
+                idx % 2 === 0 ? "sm:-translate-x-12" : "sm:translate-x-12";
 
-            {concepts.map((node) => {
-              const mastery = masteryStates.find((m) => m.conceptId === node.id);
-              const meta = STATUS_META[mastery?.status ?? "exploring"];
-              const isSelected = node.id === selectedConcept.id;
               return (
-                <button
+                <div
                   key={node.id}
-                  type="button"
-                  onClick={() => onSelectConcept(node.id)}
-                  style={{
-                    left: `${node.position.x}%`,
-                    top: `${node.position.y}%`,
-                  }}
-                  className={`absolute -translate-y-1/2 px-3.5 py-2.5 rounded-2xl border text-left transition-all cursor-pointer max-w-[190px] ${
-                    isSelected
-                      ? `bg-[#13281F] text-[#FBF8F1] ${meta.border} ring-2 ring-[#F3C853]/60 shadow-md`
-                      : "bg-white border-[#E6E0D4] text-[#11221A] hover:border-[#2F6B4F]/50"
-                  }`}
+                  className={`relative flex flex-col items-center w-full max-w-md transition-transform ${offsetClass}`}
                 >
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className={`w-2 h-2 rounded-full ${meta.dot}`} />
-                    <span
-                      className={`text-[10px] font-semibold uppercase tracking-wider ${
-                        isSelected ? "text-[#F3C853]" : "text-[#5A6B61]"
+                  {/* Connecting line to next node */}
+                  {idx < journeyNodes.length - 1 && (
+                    <div
+                      className={`w-1 h-8 -mb-2 rounded-full ${
+                        isDone ? "bg-[#2F6B4F]" : "bg-[#D8D1C3]"
+                      }`}
+                    />
+                  )}
+
+                  <div className="flex items-center gap-4 w-full">
+                    {/* Circular Sphere Node */}
+                    <button
+                      type="button"
+                      disabled={isLocked}
+                      onClick={() => handleOpenNode(node)}
+                      className={`relative w-16 h-16 rounded-full shrink-0 flex items-center justify-center border-4 transition-all ${
+                        isDone
+                          ? "bg-[#2F6B4F] border-[#DCE8D5] text-white shadow-md cursor-pointer hover:scale-105"
+                          : isCurrent
+                          ? "bg-[#13281F] border-[#F3C853] text-[#F3C853] shadow-lg ring-4 ring-[#F3C853]/30 cursor-pointer hover:scale-105"
+                          : isLocked
+                          ? "bg-[#EFE9DC] border-[#D8D1C3] text-[#8C9A92] cursor-not-allowed"
+                          : "bg-white border-[#2F6B4F]/40 text-[#11221A] cursor-pointer hover:border-[#2F6B4F]"
                       }`}
                     >
-                      {meta.label}
-                    </span>
+                      {isCurrent ? (
+                        <MascotAvatar mood="happy" size={44} />
+                      ) : isDone ? (
+                        <CheckCircle2 className="w-7 h-7" />
+                      ) : isLocked ? (
+                        <Lock className="w-5 h-5" />
+                      ) : (
+                        <span className="text-base font-extrabold">{idx + 1}</span>
+                      )}
+                    </button>
+
+                    {/* Node Card */}
+                    <div
+                      onClick={() => !isLocked && handleOpenNode(node)}
+                      className={`flex-1 rounded-2xl border p-4 transition-all ${
+                        isLocked
+                          ? "bg-[#FBF8F1] border-[#E6E0D4] opacity-75"
+                          : isCurrent
+                          ? "bg-white border-[#F3C853] shadow-md cursor-pointer"
+                          : "bg-white border-[#E6E0D4] hover:border-[#2F6B4F] cursor-pointer"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#5A6B61]">
+                          {node.unitTitle} · {node.estimatedMinutes} min
+                        </span>
+                        {isCurrent && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F3C853]/30 text-[10px] font-bold text-[#11221A]">
+                            <Sparkles className="w-2.5 h-2.5" /> Up Next
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="text-sm font-bold text-[#11221A] mt-0.5">
+                        {node.title}
+                      </h3>
+                      <p className="text-xs text-[#5A6B61] mt-1 line-clamp-2">
+                        {node.summary}
+                      </p>
+                      {isLocked ? (
+                        <p className="text-[11px] font-semibold text-[#C2410C] mt-2 flex items-center gap-1">
+                          <Lock className="w-3 h-3" /> Complete prerequisite first: {unmetTitle}
+                        </p>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-[#2F6B4F] mt-2">
+                          <BookOpen className="w-3.5 h-3.5" />
+                          {isDone ? "Review Lesson" : "Start Lesson"}
+                          <ArrowRight className="w-3 h-3" />
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <p className="text-xs sm:text-sm font-bold leading-snug">
-                    {node.title}
-                  </p>
-                </button>
+                </div>
               );
             })}
           </div>
         </div>
-
-        {/* Selected Node Details & Implicit Signals */}
-        <div className="lg:col-span-5 space-y-4">
-          <div className="rounded-3xl bg-white border border-[#E6E0D4] p-6 space-y-4 shadow-[0_2px_12px_rgba(17,34,26,0.03)]">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="text-[11px] font-semibold text-[#5A6B61] uppercase tracking-wider">
-                  Selected Concept
-                </p>
-                <h3 className="text-lg font-bold text-[#11221A] mt-0.5">
-                  {selectedConcept.title}
-                </h3>
-              </div>
-              {selectedMastery && (
-                <span
-                  className={`px-3 py-1 rounded-full text-[11px] font-semibold border ${
-                    STATUS_META[selectedMastery.status].badge
-                  }`}
-                >
-                  {STATUS_META[selectedMastery.status].label}
-                </span>
-              )}
-            </div>
-
-            {prereqNodes.length > 0 && (
-              <div
-                className={`rounded-2xl p-4 border ${
-                  unreadyPrereq
-                    ? "bg-[#F3C853]/15 border-[#D99B26]/40"
-                    : "bg-[#DCE8D5]/60 border-[#B8CFA9]"
-                }`}
-              >
-                <div className="flex items-start gap-2.5">
-                  {unreadyPrereq ? (
-                    <AlertCircle className="w-4 h-4 text-[#B7791F] shrink-0 mt-0.5" />
-                  ) : (
-                    <CheckCircle2 className="w-4 h-4 text-[#2F6B4F] shrink-0 mt-0.5" />
-                  )}
-                  <div className="text-xs space-y-1.5">
-                    <p className="font-bold text-[#11221A]">
-                      {unreadyPrereq
-                        ? `Gentle Checkpoint: "${unreadyPrereq.concept?.title}" is still recovering`
-                        : "All prerequisites are solid"}
-                    </p>
-                    <p className="text-[#5A6B61]">
-                      {unreadyPrereq
-                        ? "A quick 2-minute analogy refresher on this prerequisite can make the current topic click faster."
-                        : "Your foundation is ready—feel free to dive straight into the reader or exam bridge."}
-                    </p>
-                    {unreadyPrereq?.concept && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenInReader(unreadyPrereq.concept!.id)}
-                        className="inline-flex items-center gap-1 text-[#11221A] font-bold underline cursor-pointer"
-                      >
-                        Review {unreadyPrereq.concept.title}
-                        <ArrowRight className="w-3 h-3" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {selectedMastery && (
-              <div className="space-y-3 pt-1">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-[#11221A]">
-                    Learned Modality Affinity
-                  </span>
-                  <span className="text-[#5A6B61]">
-                    {selectedMastery.wordLookups} lookups ·{" "}
-                    {selectedMastery.recoveryCount} recoveries
-                  </span>
-                </div>
-
-                {[
-                  {
-                    label: "Visual Diagrams",
-                    value: selectedMastery.visualAffinity,
-                    color: "bg-[#2F6B4F]",
-                    icon: Eye,
-                  },
-                  {
-                    label: "Everyday Analogies",
-                    value: selectedMastery.analogyAffinity,
-                    color: "bg-[#F3C853]",
-                    icon: Sparkles,
-                  },
-                  {
-                    label: "Voice & Audio",
-                    value: selectedMastery.audioAffinity,
-                    color: "bg-[#D97757]",
-                    icon: Headphones,
-                  },
-                ].map((item) => {
-                  const Icon = item.icon;
-                  const pct = Math.round(item.value * 100);
+      ) : (
+        /* Structured Subject -> Unit -> Topic Tree */
+        <div className="space-y-4">
+          {(activeSubject?.units ?? []).map((unit) => (
+            <div
+              key={unit.id}
+              className="rounded-3xl bg-white border border-[#E6E0D4] p-5 space-y-3"
+            >
+              <h3 className="text-sm font-extrabold text-[#11221A]">{unit.title}</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {unit.topics.map((topic) => {
+                  const isDone = completedSet.has(topic.id);
+                  const unmet = (topic.prerequisites || []).find(
+                    (pid) => !completedSet.has(pid)
+                  );
                   return (
-                    <div key={item.label} className="space-y-1">
-                      <div className="flex items-center justify-between text-xs text-[#5A6B61]">
-                        <span className="inline-flex items-center gap-1.5 font-medium">
-                          <Icon className="w-3.5 h-3.5" />
-                          {item.label}
+                    <button
+                      key={topic.id}
+                      type="button"
+                      disabled={Boolean(unmet)}
+                      onClick={() =>
+                        activeSubject &&
+                        onStartSyllabusTopic?.(topic, activeSubject.name, unit.title)
+                      }
+                      className={`text-left rounded-2xl border p-4 transition-all ${
+                        unmet
+                          ? "bg-[#FBF8F1] border-[#E6E0D4] opacity-70 cursor-not-allowed"
+                          : selectedConceptId === topic.id
+                          ? "bg-[#DCE8D5]/50 border-[#2F6B4F] cursor-pointer"
+                          : "bg-[#FBF8F1] border-[#E6E0D4] hover:border-[#2F6B4F] cursor-pointer"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-[#11221A]">
+                          {topic.title}
                         </span>
-                        <span className="font-mono font-semibold text-[#11221A]">
-                          {pct}%
-                        </span>
+                        {isDone ? (
+                          <CheckCircle2 className="w-4 h-4 text-[#2F6B4F] shrink-0" />
+                        ) : unmet ? (
+                          <Lock className="w-4 h-4 text-[#8C9A92] shrink-0" />
+                        ) : (
+                          <ArrowRight className="w-4 h-4 text-[#2F6B4F] shrink-0" />
+                        )}
                       </div>
-                      <div className="h-2 rounded-full bg-[#F4EFE4] overflow-hidden">
-                        <div
-                          className={`h-full rounded-full ${item.color} transition-all duration-300`}
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                    </div>
+                      <p className="text-xs text-[#5A6B61] mt-1">{topic.summary}</p>
+                      {unmet && (
+                        <p className="text-[11px] font-semibold text-[#C2410C] mt-2">
+                          Requires: {unmet.replace("ssc-", "").replace(/-/g, " ")}
+                        </p>
+                      )}
+                    </button>
                   );
                 })}
               </div>
-            )}
-
-            <button
-              type="button"
-              onClick={() => onOpenInReader(selectedConcept.id)}
-              className="w-full py-3 px-4 rounded-full bg-[#13281F] hover:bg-[#1B362A] text-[#FBF8F1] text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
-            >
-              <BookOpen className="w-3.5 h-3.5 text-[#F3C853]" />
-              Open {selectedConcept.title} in Adaptive Reader
-            </button>
-          </div>
+            </div>
+          ))}
         </div>
-      </div>
+      )}
     </div>
   );
 }

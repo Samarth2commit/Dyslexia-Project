@@ -248,6 +248,52 @@ def _deterministic_topic_concept(topic: str, recommended_format: str) -> dict:
     }
 
 
+async def call_llm_json(prompt: str, temperature: float = 0.35) -> dict | None:
+    """Shared helper to call configured Google GenAI LLM_MODEL and parse JSON safely."""
+    if not settings.has_llm_config:
+        return None
+    try:
+        from google import genai
+        from google.genai import types
+
+        client = genai.Client(api_key=settings.llm_api_key)
+        if "gemma" in settings.llm_model.lower():
+            response = await client.aio.models.generate_content(
+                model=settings.llm_model,
+                contents=prompt,
+                config=types.GenerateContentConfig(temperature=temperature),
+            )
+        else:
+            try:
+                response = await client.aio.models.generate_content(
+                    model=settings.llm_model,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        temperature=temperature,
+                    ),
+                )
+            except Exception:
+                response = await client.aio.models.generate_content(
+                    model=settings.llm_model,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(temperature=temperature),
+                )
+        raw_text = (response.text or "").strip()
+        if raw_text.startswith("```"):
+            raw_text = re.sub(r"^```(?:json)?\s*", "", raw_text)
+            raw_text = re.sub(r"\s*```$", "", raw_text)
+        # Extract first JSON object if surrounding prose exists
+        start_idx = raw_text.find("{")
+        end_idx = raw_text.rfind("}")
+        if start_idx != -1 and end_idx != -1 and end_idx > start_idx:
+            raw_text = raw_text[start_idx : end_idx + 1]
+        return json.loads(raw_text)
+    except Exception as exc:
+        logger.warning("LLM JSON call failed (%s)", exc)
+        return None
+
+
 async def _llm_topic_concept(topic: str, recommended_format: str) -> dict | None:
     if not settings.has_llm_config:
         return None
@@ -257,38 +303,33 @@ async def _llm_topic_concept(topic: str, recommended_format: str) -> dict | None
     q_encoded = quote_plus(topic.strip())
 
     prompt = (
-        "You are designing a dyslexia-friendly learning card for a student.\n"
+        "You are designing a calm, dyslexia-friendly learning lesson for a student.\n"
         f"Topic: {pretty}\n\n"
+        "Choose the appropriate number of steps/chunks (between 2 and 6) based on the topic's actual complexity—do NOT force a fixed 4-step template if 3 or 5 steps fit better.\n"
+        "Wrap 2-5 difficult or key terms inside chunks using [[term_name]] (e.g. [[chlorophyll]], [[gradient]]).\n\n"
         "Return ONLY valid JSON with these exact keys:\n"
         "- title: short clear title\n"
+        "- subject: concise subject name (e.g., Science, Mathematics, AI & Tech, History)\n"
+        "- unit: short unit/chapter name\n"
         "- summary: 1-2 short, plain-language sentences\n"
-        "- chunks: list of 2 objects with {id, text, audio_cue} (short sentences)\n"
-        "- mermaid_code: valid Mermaid 'flowchart LR' with 4 nodes A, B, C, D. "
-        "IMPORTANT: Keep node labels inside [...] strictly alphanumeric + spaces (max 4 words, NO quotes, NO parentheses, NO special symbols).\n"
-        "- animation_steps: list of 4 objects matching nodes A, B, C, D: "
-        "{step (1..4), node_id ('A'|'B'|'C'|'D'), title, caption, analogy}\n"
-        "- visual_slides: list of 3 objects: {step (1..3), title, caption, analogy}\n"
+        "- chunks: list of 2-6 objects with {id, text, audio_cue} (short, calm sentences; include [[key_term]] markers)\n"
+        "- glossary_terms: list of objects for each [[key_term]] used: {word, display_label, simple_meaning, pronunciation_hint}\n"
+        "- mermaid_code: valid Mermaid 'flowchart LR' matching the steps (nodes A, B, C...). "
+        "Keep node labels inside [...] strictly alphanumeric + spaces (max 4 words, NO quotes, NO parentheses, NO special symbols).\n"
+        "- animation_steps: list of objects matching the steps (2 to 6 steps): "
+        "{step (1..N), node_id ('A'|'B'|'C'|...), title, caption, analogy}\n"
+        "- visual_slides: list of 2-5 objects: {step (1..N), title, caption, analogy}\n"
         "- video_search_title: short YouTube video title suggestion for this topic\n"
     )
 
     try:
-        from google import genai
-        from google.genai import types
-
-        client = genai.Client(api_key=settings.llm_api_key)
-        response = await client.aio.models.generate_content(
-            model=settings.llm_model,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json",
-                temperature=0.35,
-            ),
-        )
-        parsed = json.loads((response.text or "").strip())
+        parsed = await call_llm_json(prompt, temperature=0.35)
+        if not parsed:
+            return None
 
         mermaid = _sanitize_mermaid(parsed.get("mermaid_code", ""), pretty)
         slides = []
-        for idx, s in enumerate(parsed.get("visual_slides", [])[:4], start=1):
+        for idx, s in enumerate(parsed.get("visual_slides", [])[:6], start=1):
             slides.append(
                 {
                     "step": int(s.get("step", idx)),
@@ -300,12 +341,12 @@ async def _llm_topic_concept(topic: str, recommended_format: str) -> dict | None
             )
 
         steps = []
-        default_nodes = ["A", "B", "C", "D"]
-        for idx, st in enumerate(parsed.get("animation_steps", [])[:4], start=1):
+        default_nodes = ["A", "B", "C", "D", "E", "F"]
+        for idx, st in enumerate(parsed.get("animation_steps", [])[:6], start=1):
             steps.append(
                 {
                     "step": int(st.get("step", idx)),
-                    "node_id": str(st.get("node_id", default_nodes[idx - 1])),
+                    "node_id": str(st.get("node_id", default_nodes[min(idx - 1, 5)])),
                     "title": str(st.get("title", f"Step {idx}")),
                     "caption": str(st.get("caption", "")),
                     "analogy": str(st.get("analogy", "")),
@@ -315,12 +356,24 @@ async def _llm_topic_concept(topic: str, recommended_format: str) -> dict | None
         if not steps or not parsed.get("chunks"):
             return None
 
+        normalized_chunks = []
+        for idx, ch in enumerate(parsed.get("chunks", [])[:6], start=1):
+            normalized_chunks.append(
+                {
+                    "id": str(ch.get("id") or f"{slug}-{idx}"),
+                    "text": str(ch.get("text", "")),
+                    "audio_cue": str(ch.get("audio_cue", "")),
+                }
+            )
+
         video_title = str(
             parsed.get("video_search_title") or f"{pretty} Visual Walkthrough"
         )
         return {
             "id": f"dynamic-{slug}",
             "title": str(parsed.get("title", pretty)),
+            "subject": str(parsed.get("subject", "Adaptive Topic")),
+            "unit": str(parsed.get("unit", "Custom Exploration")),
             "summary": str(parsed.get("summary", f"Step-by-step guide to {pretty}.")),
             "visual_diagram_url": f"https://placehold.co/720x320/eef2ff/1e293b?text={quote_plus(pretty + ' Diagram')}",
             "audio_summary_url": "",
@@ -328,8 +381,9 @@ async def _llm_topic_concept(topic: str, recommended_format: str) -> dict | None
             "recommended_format": recommended_format,
             "mermaid_code": mermaid,
             "animation_steps": steps,
-            "chunks": parsed["chunks"],
+            "chunks": normalized_chunks,
             "visual_slides": slides,
+            "glossary_terms": parsed.get("glossary_terms", []),
             "related_videos": [
                 {
                     "title": video_title,
@@ -346,6 +400,124 @@ async def _llm_topic_concept(topic: str, recommended_format: str) -> dict | None
             exc,
         )
         return None
+
+
+async def build_concept_from_notes(
+    title: str,
+    notes_text: str,
+    recommended_format: str = "visual_first",
+) -> dict:
+    """Parse student notes or PDF text into dyslexia-friendly chunks + [[glossary]] terms."""
+    clean_title = title.strip() or "My Study Notes"
+    slug = _slugify_topic(clean_title)
+    excerpt = " ".join(notes_text.split())[:6000]
+    q_encoded = quote_plus(clean_title)
+
+    prompt = (
+        "You are transforming a student's raw study notes / PDF text into a calm, dyslexia-friendly adaptive lesson.\n"
+        f"Title: {clean_title}\n"
+        f"Notes Text:\n{excerpt}\n\n"
+        "Break the content into 2-6 short, clear, dyslexia-friendly chunks. "
+        "Automatically wrap difficult vocabulary terms inside chunks with [[term_name]] so they become interactive pop-out glossary cards.\n"
+        "Return ONLY valid JSON with keys:\n"
+        "- title: clear title\n"
+        "- subject: inferred subject\n"
+        "- unit: inferred unit/topic\n"
+        "- summary: 1-2 short plain sentences\n"
+        "- chunks: list of 2-6 objects {id, text, audio_cue}\n"
+        "- glossary_terms: list of objects {word, display_label, simple_meaning, pronunciation_hint}\n"
+        "- mermaid_code: valid Mermaid 'flowchart LR' summarizing the notes (alphanumeric labels inside [...] only)\n"
+        "- animation_steps: list of 2-5 objects {step, node_id, title, caption, analogy}\n"
+        "- visual_slides: list of 2-4 objects {step, title, caption, analogy}\n"
+    )
+
+    parsed = await call_llm_json(prompt, temperature=0.3)
+    if parsed and parsed.get("chunks"):
+        mermaid = _sanitize_mermaid(parsed.get("mermaid_code", ""), clean_title)
+        chunks = [
+            {
+                "id": str(c.get("id") or f"{slug}-n-{i}"),
+                "text": str(c.get("text", "")),
+                "audio_cue": str(c.get("audio_cue", "")),
+            }
+            for i, c in enumerate(parsed.get("chunks", [])[:6], start=1)
+        ]
+        slides = [
+            {
+                "step": int(s.get("step", i)),
+                "title": str(s.get("title", f"Part {i}")),
+                "caption": str(s.get("caption", "")),
+                "analogy": str(s.get("analogy", "")),
+                "image_url": f"https://placehold.co/640x320/eef2ff/1e293b?text={quote_plus(clean_title + f' Part {i}')}",
+            }
+            for i, s in enumerate(parsed.get("visual_slides", [])[:5], start=1)
+        ]
+        steps = [
+            {
+                "step": int(st.get("step", i)),
+                "node_id": str(st.get("node_id", chr(64 + i))),
+                "title": str(st.get("title", f"Step {i}")),
+                "caption": str(st.get("caption", "")),
+                "analogy": str(st.get("analogy", "")),
+            }
+            for i, st in enumerate(parsed.get("animation_steps", [])[:6], start=1)
+        ]
+        concept = {
+            "id": f"notes-{slug}",
+            "title": str(parsed.get("title", clean_title)),
+            "subject": str(parsed.get("subject", "Uploaded Notes")),
+            "unit": str(parsed.get("unit", "Personal Study Guide")),
+            "summary": str(parsed.get("summary", f"Dyslexia-friendly breakdown of {clean_title}.")),
+            "visual_diagram_url": f"https://placehold.co/720x320/eef2ff/1e293b?text={quote_plus(clean_title)}",
+            "audio_summary_url": "",
+            "prerequisite_ids": [],
+            "recommended_format": recommended_format,
+            "mermaid_code": mermaid,
+            "animation_steps": steps,
+            "chunks": chunks,
+            "visual_slides": slides,
+            "glossary_terms": parsed.get("glossary_terms", []),
+            "related_videos": [
+                {
+                    "title": f"{clean_title} Visual Guide",
+                    "channel": "YouTube Visual Search",
+                    "url": f"https://www.youtube.com/results?search_query={q_encoded}+explained",
+                    "embed_url": "",
+                    "duration": "Search",
+                }
+            ],
+        }
+    else:
+        # Deterministic sentence chunker fallback
+        sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", excerpt) if len(s.strip()) > 10]
+        if not sentences:
+            sentences = [excerpt or f"Study notes for {clean_title}."]
+        grouped = [
+            " ".join(sentences[i : i + 2]) for i in range(0, min(len(sentences), 8), 2)
+        ]
+        chunks = [
+            {
+                "id": f"{slug}-n-{i+1}",
+                "text": grp,
+                "audio_cue": "Read one calm sentence at a time.",
+            }
+            for i, grp in enumerate(grouped)
+        ]
+        concept = _deterministic_topic_concept(clean_title, recommended_format)
+        concept["id"] = f"notes-{slug}"
+        concept["subject"] = "Uploaded Notes"
+        concept["unit"] = "Personal Study Guide"
+        concept["chunks"] = chunks
+
+    online_img = await find_online_diagram(clean_title)
+    if online_img:
+        concept["visual_diagram_url"] = online_img
+        concept["visual_source"] = "online_image"
+        concept["mermaid_code"] = ""
+    else:
+        concept["visual_source"] = "mermaid_fallback"
+    concept["online_visual_reference"] = await _fetch_online_visual_reference(clean_title)
+    return concept
 
 
 async def build_dynamic_topic_concept(

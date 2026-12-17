@@ -5,10 +5,17 @@ import {
   ApiSignalResponse,
   ApiTTSResponse,
   ApiUnderstandingGraph,
+  CalendarPlanEntry,
   ConceptNode,
+  FocusNote,
+  GamificationSummary,
   GlossaryTerm,
   MasteryState,
   MasteryStatus,
+  OnboardingProfile,
+  RescuePlanResponse,
+  SyllabusData,
+  WellbeingResponse,
 } from "@/types/udl";
 
 export const API_BASE_URL = (
@@ -70,14 +77,175 @@ export async function fetchUnderstandingGraph(
 export async function postExamEvaluate(payload: {
   student_id: string;
   concept_id: string;
+  concept_title?: string;
+  concept_summary?: string;
   transcript: string;
   ordered_blocks: string[];
   input_mode: "voice" | "blocks" | "mixed";
+  modality_used?: "visual" | "audio" | "text";
 }): Promise<ApiExamEvaluateResponse> {
   return apiRequest<ApiExamEvaluateResponse>("/api/exam-bridge/evaluate", {
     method: "POST",
     body: JSON.stringify(payload),
   });
+}
+
+export async function ingestNotesOrPdf(payload: {
+  studentId: string;
+  title: string;
+  notesText?: string;
+  file?: File | null;
+}): Promise<ApiConcept> {
+  const form = new FormData();
+  form.append("student_id", payload.studentId);
+  form.append("title", payload.title);
+  form.append("notes_text", payload.notesText || "");
+  if (payload.file) {
+    form.append("file", payload.file);
+  }
+  const res = await fetch(`${API_BASE_URL}/api/concepts/ingest-notes`, {
+    method: "POST",
+    body: form,
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`API ${res.status}: ${text || res.statusText}`);
+  }
+  return (await res.json()) as ApiConcept;
+}
+
+export async function fetchOnboarding(studentId: string): Promise<OnboardingProfile> {
+  return apiRequest<OnboardingProfile>(`/api/onboarding/${encodeURIComponent(studentId)}`);
+}
+
+export async function saveOnboarding(payload: {
+  student_id: string;
+  display_name: string;
+  board_class: string;
+  preset: "maharashtra_ssc_10" | "custom";
+  custom_topics: string[];
+  exam_dates: { subject: string; date: string }[];
+  learning_style: "visual" | "audio" | "text";
+  daily_goal_minutes: number;
+}): Promise<OnboardingProfile> {
+  return apiRequest<OnboardingProfile>("/api/onboarding", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function uploadSyllabusPdf(payload: {
+  studentId: string;
+  boardName: string;
+  file: File;
+}): Promise<{ ok: boolean; syllabus: SyllabusData }> {
+  const form = new FormData();
+  form.append("student_id", payload.studentId);
+  form.append("board_name", payload.boardName);
+  form.append("file", payload.file);
+  const res = await fetch(`${API_BASE_URL}/api/syllabus/upload-pdf`, {
+    method: "POST",
+    body: form,
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`API ${res.status}: ${text || res.statusText}`);
+  }
+  return (await res.json()) as { ok: boolean; syllabus: SyllabusData };
+}
+
+export async function fetchCalendar(
+  studentId: string
+): Promise<{ student_id: string; plans: CalendarPlanEntry[] }> {
+  return apiRequest<{ student_id: string; plans: CalendarPlanEntry[] }>(
+    `/api/calendar/${encodeURIComponent(studentId)}`
+  );
+}
+
+export async function toggleCalendarPlan(
+  studentId: string,
+  planId: string
+): Promise<{ ok: boolean; plans: CalendarPlanEntry[] }> {
+  return apiRequest<{ ok: boolean; plans: CalendarPlanEntry[] }>(
+    `/api/calendar/${encodeURIComponent(studentId)}/toggle/${encodeURIComponent(planId)}`,
+    { method: "POST" }
+  );
+}
+
+export async function postRescuePlan(
+  studentId: string,
+  payload: { exam_date?: string; remaining_topics?: string[]; hours_available_per_day?: number }
+): Promise<RescuePlanResponse> {
+  return apiRequest<RescuePlanResponse>(
+    `/api/calendar/${encodeURIComponent(studentId)}/rescue`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function postWellbeing(
+  studentId: string,
+  payload: { mood: "rough" | "low" | "okay" | "good" | "great"; energy_level: number }
+): Promise<WellbeingResponse> {
+  return apiRequest<WellbeingResponse>(
+    `/api/wellbeing/${encodeURIComponent(studentId)}`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function fetchNotes(
+  studentId: string
+): Promise<{ student_id: string; notes: FocusNote[] }> {
+  return apiRequest<{ student_id: string; notes: FocusNote[] }>(
+    `/api/notes/${encodeURIComponent(studentId)}`
+  );
+}
+
+export async function saveNote(
+  studentId: string,
+  note: FocusNote
+): Promise<{ ok: boolean; notes: FocusNote[] }> {
+  return apiRequest<{ ok: boolean; notes: FocusNote[] }>(
+    `/api/notes/${encodeURIComponent(studentId)}`,
+    {
+      method: "POST",
+      body: JSON.stringify(note),
+    }
+  );
+}
+
+export async function deleteNoteApi(
+  studentId: string,
+  noteId: string
+): Promise<{ ok: boolean; notes: FocusNote[] }> {
+  return apiRequest<{ ok: boolean; notes: FocusNote[] }>(
+    `/api/notes/${encodeURIComponent(studentId)}/${encodeURIComponent(noteId)}`,
+    { method: "DELETE" }
+  );
+}
+
+export async function fetchGamification(studentId: string): Promise<GamificationSummary> {
+  return apiRequest<GamificationSummary>(
+    `/api/gamification/${encodeURIComponent(studentId)}`
+  );
+}
+
+export async function logStudySession(
+  studentId: string,
+  payload: { minutes: number; modality: "visual" | "audio" | "text"; topic_id?: string }
+): Promise<GamificationSummary> {
+  return apiRequest<GamificationSummary>(
+    `/api/gamification/${encodeURIComponent(studentId)}/session`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
 }
 
 export async function postTTS(payload: {
@@ -152,7 +320,8 @@ export function mapApiConceptToNode(api: ApiConcept, index: number): ConceptNode
   return {
     id: api.id,
     title: api.title,
-    subject: api.id.startsWith("dynamic-") ? "Topic Explorer" : "Core Concept",
+    subject: api.subject || (api.id.startsWith("dynamic-") ? "Topic Explorer" : "Core Concept"),
+    unit: api.unit || "Core Unit",
     plainSummary: api.summary,
     analogySummary:
       api.visual_slides?.[0]?.analogy ??
@@ -220,6 +389,8 @@ export function mapApiGlossaryTerm(api: ApiGlossaryTerm): GlossaryTerm {
     visualType: "catalyst",
     visualUrl: api.visual_url,
     audioUrl: api.audio_url,
+    learnMoreUrl: api.learn_more_url || "",
+    interactiveModelId: api.interactive_model_id || "",
     isFallback: api.is_fallback,
   };
 }

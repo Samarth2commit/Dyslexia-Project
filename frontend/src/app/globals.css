@@ -31,6 +31,24 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #d99b26;
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* Custom subtle scrollbars matching Ryze warm cream UI */
@@ -62,4 +80,44 @@
 
 .animate-calm-pulse {
   animation: calm-pulse 4s ease-in-out infinite;
+}
+
+/* Global Dyslexia Mode: applies across ALL routes including Focus Space & Reader containers */
+:root {
+  --dyslexia-line-height: 1.85;
+  --dyslexia-letter-spacing: 0.04em;
+  --dyslexia-word-spacing: 0.14em;
+  --dyslexia-font-family: var(--font-atkinson), var(--font-lexend), system-ui, sans-serif;
+}
+
+html.dyslexia-mode body,
+html.dyslexia-mode main,
+html.dyslexia-mode article,
+html.dyslexia-mode section,
+html.dyslexia-mode p,
+html.dyslexia-mode span:not(.no-dyslexia-scale),
+html.dyslexia-mode li,
+html.dyslexia-mode textarea,
+html.dyslexia-mode input,
+html.dyslexia-mode .reader-prose {
+  font-family: var(--dyslexia-font-family) !important;
+  line-height: var(--dyslexia-line-height) !important;
+  letter-spacing: var(--dyslexia-letter-spacing) !important;
+  word-spacing: var(--dyslexia-word-spacing) !important;
+}
+
+@keyframes material-indeterminate {
+  0% {
+    transform: translateX(-100%) scaleX(0.35);
+  }
+  50% {
+    transform: translateX(25%) scaleX(0.65);
+  }
+  100% {
+    transform: translateX(120%) scaleX(0.35);
+  }
+}
+
+.animate-material-bar {
+  animation: material-indeterminate 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }

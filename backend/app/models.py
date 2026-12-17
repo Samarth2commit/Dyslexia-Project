@@ -47,6 +47,8 @@ class OnlineVisualReference(BaseModel):
 class ConceptResponse(BaseModel):
     id: str
     title: str
+    subject: str = "General"
+    unit: str = "Core Unit"
     summary: str
     visual_diagram_url: str
     audio_summary_url: str
@@ -69,6 +71,8 @@ class GlossaryTermResponse(BaseModel):
     visual_url: str
     audio_url: str = ""
     pronunciation_hint: str = ""
+    learn_more_url: str = ""
+    interactive_model_id: str = ""
     concept_id: str | None = None
     is_fallback: bool = False
 
@@ -142,9 +146,18 @@ class UnderstandingGraphResponse(BaseModel):
 class ExamEvaluateRequest(BaseModel):
     student_id: str = "demo-visual"
     concept_id: str
+    concept_title: str = ""
+    concept_summary: str = ""
     transcript: str = ""
     ordered_blocks: list[str] = Field(default_factory=list)
     input_mode: Literal["voice", "blocks", "mixed"] = "voice"
+    modality_used: Literal["visual", "audio", "text"] = "text"
+
+
+class PrerequisiteLink(BaseModel):
+    concept_id: str
+    title: str
+    reason: str = ""
 
 
 class FourStepAnswer(BaseModel):
@@ -157,11 +170,15 @@ class FourStepAnswer(BaseModel):
 
 
 class ExamEvaluateResponse(BaseModel):
+    verdict: Literal["Correct", "Partially Correct", "Needs Review"] = "Needs Review"
     what_you_got_right: list[str]
+    what_was_wrong_or_missing: list[str] = Field(default_factory=list)
     gentle_missing_keywords: list[str]
+    prerequisite_concepts_to_relearn: list[PrerequisiteLink] = Field(default_factory=list)
     four_step_exam_answer: FourStepAnswer
     encouraging_feedback: str
     milestone_unlocked: str
+    modality_used: Literal["visual", "audio", "text"] = "text"
 
 
 class HealthResponse(BaseModel):
@@ -186,3 +203,95 @@ class TTSResponse(BaseModel):
     pronunciation_hint: str = ""
     audio_url: str = ""
     tts_mode: str = "browser_speech_synthesis_fallback"
+
+
+# --- Platform Extensions: Onboarding, Syllabus, Calendar/Rescue, Wellbeing, Notes, Gamification ---
+
+
+class ExamDateItem(BaseModel):
+    subject: str
+    date: str  # YYYY-MM-DD
+
+
+class OnboardingPayload(BaseModel):
+    student_id: str = "demo-visual"
+    display_name: str = ""
+    board_class: str = "Maharashtra State Board Class 10 SSC"
+    preset: Literal["maharashtra_ssc_10", "custom"] = "maharashtra_ssc_10"
+    custom_topics: list[str] = Field(default_factory=list)
+    exam_dates: list[ExamDateItem] = Field(default_factory=list)
+    learning_style: Literal["visual", "audio", "text"] = "visual"
+    daily_goal_minutes: int = Field(default=30, ge=10, le=180)
+
+
+class NotesIngestRequest(BaseModel):
+    student_id: str = "demo-visual"
+    title: str = "My Study Notes"
+    notes_text: str
+
+
+class FlashcardItem(BaseModel):
+    front: str
+    back: str
+
+
+class CalendarPlanItem(BaseModel):
+    id: str
+    plan_date: str
+    topic_id: str
+    topic_title: str
+    subject: str = "General"
+    duration_minutes: int = 25
+    mode: Literal["standard", "fast_track"] = "standard"
+    completed: bool = False
+    is_exam_day: bool = False
+    flashcards: list[FlashcardItem] = Field(default_factory=list)
+
+
+class RescuePlanRequest(BaseModel):
+    exam_date: str | None = None
+    remaining_topics: list[str] = Field(default_factory=list)
+    hours_available_per_day: float = 1.5
+
+
+class RescuePlanResponse(BaseModel):
+    ok: bool = True
+    message: str
+    fast_track_count: int
+    grace_day_activated: bool = True
+    updated_plans: list[CalendarPlanItem]
+
+
+class WellbeingCheckInRequest(BaseModel):
+    mood: Literal["rough", "low", "okay", "good", "great"]
+    energy_level: int = Field(default=3, ge=1, le=5)
+
+
+class WellbeingCheckInResponse(BaseModel):
+    ok: bool = True
+    mood: str
+    energy_level: int
+    adaptation_applied: str
+    suggest_breathing: bool = False
+    shorter_chunks: bool = False
+    calmer_spacing: bool = False
+
+
+class FocusNoteItem(BaseModel):
+    id: str
+    student_id: str = "demo-visual"
+    title: str = "Study Note"
+    description: str = ""
+    color: str = "#FDE68A"
+    linked_topic: str = ""
+    completed: bool = False
+    x: float = 24
+    y: float = 24
+    width: float = 260
+    height: float = 190
+
+
+class StudySessionLogRequest(BaseModel):
+    minutes: int = Field(default=15, ge=1, le=240)
+    modality: Literal["visual", "audio", "text"] = "visual"
+    topic_id: str = ""

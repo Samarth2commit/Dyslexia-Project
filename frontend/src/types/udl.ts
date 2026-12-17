@@ -34,6 +34,8 @@ export interface GlossaryTerm {
   visualType: "membrane" | "battery" | "catalyst" | "sunlight" | "gradient";
   visualUrl?: string;
   audioUrl?: string;
+  learnMoreUrl?: string;
+  interactiveModelId?: string;
   isFallback?: boolean;
 }
 
@@ -83,6 +85,7 @@ export interface ConceptNode {
   id: string;
   title: string;
   subject: string;
+  unit?: string;
   plainSummary: string;
   analogySummary: string;
   audioSummaryScript: string;
@@ -127,9 +130,13 @@ export interface ExamPracticeAttempt {
   studentId: string;
   conceptId: string;
   inputMode: "voice-brain-dump" | "visual-blocks" | "viva-sim";
+  modalityUsed?: "visual" | "audio" | "text";
+  verdict?: "Correct" | "Partially Correct" | "Needs Review";
   rawTranscriptOrBlocks: string;
   detectedValidPoints: string[];
+  wrongOrMissingPoints?: string[];
   missingKeywords: string[];
+  prerequisiteLinks?: { concept_id: string; title: string; reason?: string }[];
   encouragingFeedback?: string;
   milestoneUnlocked?: string;
   structuredExamAnswer: {
@@ -169,6 +176,8 @@ export interface ApiConceptChunk {
 export interface ApiConcept {
   id: string;
   title: string;
+  subject?: string;
+  unit?: string;
   summary: string;
   visual_diagram_url: string;
   audio_summary_url: string;
@@ -215,6 +224,8 @@ export interface ApiGlossaryTerm {
   visual_url: string;
   audio_url: string;
   pronunciation_hint: string;
+  learn_more_url?: string;
+  interactive_model_id?: string;
   concept_id?: string | null;
   is_fallback?: boolean;
 }
@@ -265,8 +276,15 @@ export interface ApiUnderstandingGraph {
 }
 
 export interface ApiExamEvaluateResponse {
+  verdict: "Correct" | "Partially Correct" | "Needs Review";
   what_you_got_right: string[];
+  what_was_wrong_or_missing: string[];
   gentle_missing_keywords: string[];
+  prerequisite_concepts_to_relearn: {
+    concept_id: string;
+    title: string;
+    reason?: string;
+  }[];
   four_step_exam_answer: {
     "1_definition": string;
     "2_diagram_cue": string;
@@ -275,6 +293,7 @@ export interface ApiExamEvaluateResponse {
   };
   encouraging_feedback: string;
   milestone_unlocked: string;
+  modality_used?: "visual" | "audio" | "text";
 }
 
 export interface ApiTTSResponse {
@@ -285,4 +304,121 @@ export interface ApiTTSResponse {
   pronunciation_hint: string;
   audio_url: string;
   tts_mode: string;
+}
+
+// --- Platform Types: Syllabus, Onboarding, Calendar, Wellbeing, Focus Notes, Gamification ---
+
+export interface SyllabusTopic {
+  id: string;
+  title: string;
+  summary: string;
+  prerequisites: string[];
+  estimated_minutes: number;
+}
+
+export interface SyllabusUnit {
+  id: string;
+  title: string;
+  topics: SyllabusTopic[];
+}
+
+export interface SyllabusSubject {
+  id: string;
+  name: string;
+  color: string;
+  units: SyllabusUnit[];
+}
+
+export interface SyllabusData {
+  board_name: string;
+  subjects: SyllabusSubject[];
+}
+
+export interface ExamDateEntry {
+  subject: string;
+  date: string;
+}
+
+export interface OnboardingProfile {
+  student_id: string;
+  display_name: string;
+  board_class: string;
+  exam_dates: ExamDateEntry[];
+  learning_style: "visual" | "audio" | "text";
+  daily_goal_minutes: number;
+  onboarding_completed: boolean;
+  current_mood: "rough" | "low" | "okay" | "good" | "great";
+  syllabus: SyllabusData;
+}
+
+export interface FlashcardItem {
+  front: string;
+  back: string;
+}
+
+export interface CalendarPlanEntry {
+  id: string;
+  plan_date: string;
+  topic_id: string;
+  topic_title: string;
+  subject: string;
+  duration_minutes: number;
+  mode: "standard" | "fast_track";
+  completed: boolean;
+  is_exam_day: boolean;
+  flashcards: FlashcardItem[];
+}
+
+export interface RescuePlanResponse {
+  ok: boolean;
+  message: string;
+  fast_track_count: number;
+  grace_day_activated: boolean;
+  updated_plans: CalendarPlanEntry[];
+}
+
+export interface WellbeingResponse {
+  ok: boolean;
+  mood: string;
+  energy_level: number;
+  adaptation_applied: string;
+  suggest_breathing: boolean;
+  shorter_chunks: boolean;
+  calmer_spacing: boolean;
+}
+
+export interface FocusNote {
+  id: string;
+  student_id: string;
+  title: string;
+  description: string;
+  color: string;
+  linked_topic: string;
+  completed: boolean;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface GamificationSummary {
+  student_id: string;
+  active_streak: number;
+  streak_freezes: number;
+  grace_days: number;
+  mascot_state: "happy" | "gentle";
+  total_learning_hours: number;
+  total_learning_minutes: number;
+  unlocked_badges: string[];
+  recovery_badges: string[];
+  modality_breakdown: {
+    visual: number;
+    audio: number;
+    text: number;
+  };
+  heatmap: {
+    date: string;
+    minutes: number;
+    level: 0 | 1 | 2 | 3;
+  }[];
 }
