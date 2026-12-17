@@ -473,24 +473,6 @@ export default function HomePage() {
           </div>
         </header>
 
-        {/* Mobile Nav Strip */}
-        <div className="md:hidden flex gap-1.5 overflow-x-auto px-4 py-2 bg-white border-b border-[#E6E0D4]">
-          {PRIMARY_NAV.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setActiveTab(item.id)}
-              className={`px-3 py-1.5 rounded-full text-xs font-bold shrink-0 ${
-                activeTab === item.id
-                  ? "bg-[#13281F] text-[#F3C853]"
-                  : "bg-[#FBF8F1] text-[#5A6B61]"
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-
         {/* Gentle 45-Min Session Break Prompt */}
         {showBreakPrompt && (
           <div className="mx-4 sm:mx-8 mt-4 rounded-2xl bg-[#DCE8D5] border border-[#2F6B4F] px-5 py-3 flex items-center justify-between gap-3">
