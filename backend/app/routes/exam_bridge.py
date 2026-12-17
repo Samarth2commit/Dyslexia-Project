@@ -139,9 +139,26 @@ async def _llm_evaluate(
 async def evaluate_exam_answer(payload: ExamEvaluateRequest):
     concept = db.get_concept(payload.concept_id, payload.student_id)
     if not concept:
-        raise HTTPException(
-            status_code=404, detail=f"Concept '{payload.concept_id}' not found"
+        clean_title = (
+            payload.concept_id.replace("dynamic-", "")
+            .replace("concept-", "")
+            .replace("-", " ")
+            .strip()
+            .title()
+            or "Concept"
         )
+        concept = {
+            "id": payload.concept_id,
+            "title": clean_title,
+            "summary": f"Core explanation of {clean_title}.",
+            "keyword_checks": [],
+            "four_step_template": {
+                "1_definition": f"{clean_title} is a core process explained step by step.",
+                "2_diagram_cue": "Visualize the input, core transformation, and output.",
+                "3_working_steps": payload.transcript.strip() or "Connect each block in sequence.",
+                "4_conclusion": f"This completes the main outcome of {clean_title}.",
+            },
+        }
 
     if not payload.transcript.strip() and not payload.ordered_blocks:
         raise HTTPException(

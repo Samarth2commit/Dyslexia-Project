@@ -10,6 +10,8 @@ import {
   Sparkles,
   RotateCcw,
   Lightbulb,
+  Copy,
+  Check,
 } from "lucide-react";
 import { ConceptNode, ExamPracticeAttempt } from "@/types/udl";
 import { postExamEvaluate } from "@/lib/api";
@@ -35,6 +37,7 @@ export function ExamExpressionBridge({
   const [vivaAnswer, setVivaAnswer] = useState<string>("");
   const [showVivaHint, setShowVivaHint] = useState<boolean>(false);
   const [result, setResult] = useState<ExamPracticeAttempt | null>(null);
+  const [copiedAnswer, setCopiedAnswer] = useState<boolean>(false);
 
   const startVoiceCapture = () => {
     if (typeof window === "undefined") return;
@@ -229,21 +232,34 @@ export function ExamExpressionBridge({
         <div className="lg:col-span-6 rounded-3xl bg-white border border-[#E6E0D4] p-6 space-y-4 shadow-[0_2px_12px_rgba(17,34,26,0.03)]">
           {mode === "voice" && (
             <>
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-medium text-[#5A6B61]">
                   Speak or type messy thoughts—spelling &amp; grammar don&apos;t matter here.
                 </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setBrainDump(
-                      `In ${concept.title.toLowerCase()}, ${concept.plainSummary} Key parts include ${concept.expectedKeywords.slice(0, 3).join(", ")}.`
-                    )
-                  }
-                  className="text-[11px] font-semibold text-[#2F6B4F] hover:underline shrink-0 cursor-pointer"
-                >
-                  Fill Sample Thought
-                </button>
+                <div className="flex items-center gap-3 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setBrainDump(
+                        `First, ${concept.title.toLowerCase()} starts when... Next, ... Finally, the outcome is...`
+                      )
+                    }
+                    className="text-[11px] font-semibold text-[#D97757] hover:underline cursor-pointer"
+                  >
+                    AI Sentence Starter
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setBrainDump(
+                        `In ${concept.title.toLowerCase()}, ${concept.plainSummary} Key parts include ${concept.expectedKeywords.slice(0, 3).join(", ")}.`
+                      )
+                    }
+                    className="text-[11px] font-semibold text-[#2F6B4F] hover:underline cursor-pointer"
+                  >
+                    Fill Sample Thought
+                  </button>
+                </div>
               </div>
 
               <textarea
@@ -295,14 +311,26 @@ export function ExamExpressionBridge({
                 <span className="text-xs text-[#5A6B61]">
                   Tap blocks in order to assemble a crisp exam paragraph:
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedBlockIds([])}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#5A6B61] hover:text-[#11221A] cursor-pointer"
-                >
-                  <RotateCcw className="w-3 h-3" />
-                  Reset
-                </button>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedBlockIds(concept.visualBlocks.map((b) => b.id))
+                    }
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#2F6B4F] hover:underline cursor-pointer"
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    AI Suggest Order
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedBlockIds([])}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#5A6B61] hover:text-[#11221A] cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    Reset
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -448,9 +476,40 @@ export function ExamExpressionBridge({
               </div>
 
               <div className="space-y-2.5">
-                <p className="text-xs font-bold uppercase tracking-wider text-[#5A6B61]">
-                  Your 4-Step Exam-Ready Outline
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#5A6B61]">
+                    Your 4-Step Exam-Ready Outline
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const full = [
+                        result.structuredExamAnswer.step1Define,
+                        result.structuredExamAnswer.step2Mechanism,
+                        result.structuredExamAnswer.step3ExampleOrLink,
+                        result.structuredExamAnswer.step4Conclusion,
+                      ]
+                        .filter(Boolean)
+                        .join(" ");
+                      void navigator.clipboard?.writeText(full);
+                      setCopiedAnswer(true);
+                      window.setTimeout(() => setCopiedAnswer(false), 2000);
+                    }}
+                    className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#FBF8F1] border border-[#E6E0D4] text-[11px] font-semibold text-[#11221A] hover:bg-[#DCE8D5] cursor-pointer"
+                  >
+                    {copiedAnswer ? (
+                      <>
+                        <Check className="w-3 h-3 text-[#2F6B4F]" />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3 h-3" />
+                        Copy Answer
+                      </>
+                    )}
+                  </button>
+                </div>
                 {[
                   {
                     step: "1. Define / Trigger",

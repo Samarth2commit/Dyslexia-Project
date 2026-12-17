@@ -19,6 +19,11 @@ import {
   ChevronRight,
   Wifi,
   WifiOff,
+  Calendar,
+  Eye,
+  CheckCircle2,
+  Play,
+  Square,
 } from "lucide-react";
 import {
   CONCEPT_NODES,
@@ -28,6 +33,10 @@ import {
   INITIAL_MILESTONES,
   INITIAL_STUDENT,
 } from "@/data/mockUdlData";
+import {
+  findRichTopicMatch,
+  isGenericDynamicResponse,
+} from "@/data/richTopics";
 import {
   ConceptNode,
   ExamPracticeAttempt,
@@ -49,8 +58,17 @@ import { UnderstandingGraph } from "@/components/UnderstandingGraph";
 import { ExamExpressionBridge } from "@/components/ExamExpressionBridge";
 import { PrivateGrowthMirror } from "@/components/PrivateGrowthMirror";
 import { CalmCoStudy } from "@/components/CalmCoStudy";
+import { CalendarView, RescuePlanView } from "@/components/CalendarAndRescue";
 
-type ActiveTab = "home" | "study" | "wellbeing" | "focus" | "exam" | "graph";
+type ActiveTab =
+  | "home"
+  | "study"
+  | "wellbeing"
+  | "focus"
+  | "exam"
+  | "graph"
+  | "calendar"
+  | "rescue";
 
 const PRIMARY_NAV: { id: ActiveTab; label: string; icon: React.ElementType }[] = [
   { id: "home", label: "Home", icon: Home },
@@ -58,6 +76,71 @@ const PRIMARY_NAV: { id: ActiveTab; label: string; icon: React.ElementType }[] =
   { id: "wellbeing", label: "Wellbeing", icon: Heart },
   { id: "focus", label: "Focus Space", icon: Timer },
   { id: "exam", label: "Mock Exam", icon: FileText },
+];
+
+const DEMO_STEPS: {
+  tab: ActiveTab;
+  phaseLabel: string;
+  title: string;
+  caption: string;
+  impactNote: string;
+  selectPhotosynthesis?: boolean;
+  simulateSignal?: boolean;
+  simulateExamPass?: boolean;
+}[] = [
+  {
+    tab: "home",
+    phaseLabel: "1 · Calm Entry",
+    title: "Zero Clutter, Zero Shame",
+    caption:
+      "Maya opens Ryze. Instead of a wall of deadlines, AI auto-builds Today's 3-Step Calm Plan and protects her momentum.",
+    impactNote: "Cognitive load reduced before studying even begins.",
+  },
+  {
+    tab: "study",
+    phaseLabel: "2 · Playable Concept",
+    title: "Photosynthesis: Seed → Leaf → Lab",
+    caption:
+      "Maya searches Photosynthesis. The 4-stage animated model (Seed → Sprout → Leaf Zoom → Chloroplast) makes the concept visual and playable.",
+    impactNote: "Dyslexic Mode ON · Focus Card Reader active.",
+    selectPhotosynthesis: true,
+  },
+  {
+    tab: "study",
+    phaseLabel: "3 · Understanding Happening",
+    title: "Silent Signal Tracking & Word Pop-Outs",
+    caption:
+      "Now Maya taps tricky words and audio cues. Ryze silently logs her visual/audio affinity—no pop quizzes or red marks.",
+    impactNote: "+1 Word Lookup & Audio Signal logged automatically.",
+    selectPhotosynthesis: true,
+    simulateSignal: true,
+  },
+  {
+    tab: "graph",
+    phaseLabel: "4 · Guided Path",
+    title: "Clear Step 1 → Step 2 → Step 3 Path",
+    caption:
+      "The Guided Path shows exactly what foundation comes first, so slow learners never feel lost in a complex map.",
+    impactNote: "Prerequisite gap checked · Next step auto-picked.",
+  },
+  {
+    tab: "exam",
+    phaseLabel: "5 · Low-Pressure Test",
+    title: "Exam Bridge: Plain Words → 4-Step Answer",
+    caption:
+      "Maya takes a calm test on Photosynthesis. AI highlights 'What You Got Right' first and structures her thoughts into a 4-step exam outline.",
+    impactNote: "Photosynthesis status upgraded to Exam-Ready!",
+    selectPhotosynthesis: true,
+    simulateExamPass: true,
+  },
+  {
+    tab: "wellbeing",
+    phaseLabel: "6 · Measurable Impact",
+    title: "Confidence & Milestone Unlocked",
+    caption:
+      "Look at the impact: Photosynthesis is Exam-Ready, a new milestone badge is unlocked, and Maya's streak is protected with Grace Days.",
+    impactNote: "100% calm, measurable progress—ready to Reset Demo.",
+  },
 ];
 
 export default function HomePage() {
@@ -77,6 +160,53 @@ export default function HomePage() {
   const [activeTopicQuery, setActiveTopicQuery] = useState<string>("");
   const [apiConnected, setApiConnected] = useState<boolean>(false);
   const [isLoadingTopic, setIsLoadingTopic] = useState<boolean>(false);
+  const [dyslexicMode, setDyslexicMode] = useState<boolean>(true);
+  const [demoStepIdx, setDemoStepIdx] = useState<number | null>(null);
+  const [demoAutoPlay, setDemoAutoPlay] = useState<boolean>(true);
+  const [showFirstWin, setShowFirstWin] = useState<boolean>(true);
+  const [homeMood, setHomeMood] = useState<string>("Good");
+  const [focusLaunchMinutes, setFocusLaunchMinutes] = useState<number>(15);
+  const [focusAutoSignal, setFocusAutoSignal] = useState<number>(0);
+
+  // Phase 3: Persist reader preferences & dyslexicMode per browser session
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const saved = window.localStorage.getItem("ryze_udl_prefs");
+      if (saved) {
+        const parsed = JSON.parse(saved) as {
+          dyslexicMode?: boolean;
+          readerPreferences?: ReaderPreferences;
+        };
+        if (typeof parsed.dyslexicMode === "boolean") {
+          setDyslexicMode(parsed.dyslexicMode);
+        }
+        if (parsed.readerPreferences) {
+          setStudent((prev) => ({
+            ...prev,
+            readerPreferences: parsed.readerPreferences!,
+          }));
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(
+        "ryze_udl_prefs",
+        JSON.stringify({
+          dyslexicMode,
+          readerPreferences: student.readerPreferences,
+        })
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [dyslexicMode, student.readerPreferences]);
 
   const loadBackendData = useCallback(
     async (studentId: string, topicQuery?: string) => {
@@ -89,7 +219,11 @@ export default function HomePage() {
         const mappedConcepts = apiConcepts.map((c, idx) =>
           mapApiConceptToNode(c, idx)
         );
-        if (mappedConcepts.length > 0) {
+        const richMatch = topicQuery ? findRichTopicMatch(topicQuery) : null;
+        if (richMatch && (mappedConcepts.length === 0 || isGenericDynamicResponse(mappedConcepts[0]))) {
+          setConcepts([richMatch]);
+          setSelectedConceptId(richMatch.id);
+        } else if (mappedConcepts.length > 0) {
           setConcepts(mappedConcepts);
           setSelectedConceptId((prev) =>
             mappedConcepts.some((c) => c.id === prev)
@@ -132,7 +266,11 @@ export default function HomePage() {
         setApiConnected(true);
       } catch {
         setApiConnected(false);
-        if (!topicQuery) {
+        const richMatch = topicQuery ? findRichTopicMatch(topicQuery) : null;
+        if (richMatch) {
+          setConcepts([richMatch]);
+          setSelectedConceptId(richMatch.id);
+        } else if (!topicQuery) {
           setConcepts(CONCEPT_NODES);
         }
       } finally {
@@ -262,8 +400,188 @@ export default function HomePage() {
     }));
   };
 
+  const handleToggleDyslexicMode = () => {
+    const next = !dyslexicMode;
+    setDyslexicMode(next);
+    setStudent((prev) => ({
+      ...prev,
+      readerPreferences: next
+        ? {
+            ...prev.readerPreferences,
+            font: "lexend",
+            tint: "warm-cream",
+            fontSize: 18,
+            lineHeight: 1.9,
+            letterSpacing: 0.04,
+            readingRuler: true,
+          }
+        : {
+            ...prev.readerPreferences,
+            font: "jakarta",
+            tint: "warm-cream",
+            fontSize: 16,
+            lineHeight: 1.55,
+            letterSpacing: 0,
+            readingRuler: false,
+          },
+    }));
+  };
+
+  const applyDemoStep = useCallback((idx: number) => {
+    const step = DEMO_STEPS[idx];
+    if (!step) return;
+    setDemoStepIdx(idx);
+    if (step.selectPhotosynthesis) {
+      const rich = findRichTopicMatch("photosynthesis");
+      if (rich) {
+        setConcepts((prev) =>
+          prev.some((c) => c.id === rich.id) ? prev : [rich, ...prev]
+        );
+        setSelectedConceptId(rich.id);
+      }
+    }
+    if (step.simulateSignal) {
+      setMasteryStates((prev) =>
+        prev.map((m) =>
+          m.conceptId === "concept-photosynthesis"
+            ? {
+                ...m,
+                wordLookups: m.wordLookups + 1,
+                visualAffinity: Math.min(1, Number((m.visualAffinity + 0.05).toFixed(2))),
+              }
+            : m
+        )
+      );
+    }
+    if (step.simulateExamPass) {
+      setMasteryStates((prev) => {
+        const exists = prev.some((m) => m.conceptId === "concept-photosynthesis");
+        if (!exists) {
+          return [
+            ...prev,
+            {
+              studentId: "demo-visual",
+              conceptId: "concept-photosynthesis",
+              status: "exam-ready",
+              visualAffinity: 0.85,
+              audioAffinity: 0.6,
+              analogyAffinity: 0.8,
+              recoveryCount: 1,
+              wordLookups: 3,
+            },
+          ];
+        }
+        return prev.map((m) =>
+          m.conceptId === "concept-photosynthesis"
+            ? { ...m, status: "exam-ready" }
+            : m
+        );
+      });
+      setMilestones((prev) => {
+        if (prev.some((m) => m.id === "gm-demo-photo")) return prev;
+        return [
+          {
+            id: "gm-demo-photo",
+            studentId: "demo-visual",
+            badgeType: "bridge",
+            title: "Exam-Ready: Photosynthesis",
+            reflectionNote:
+              "Explained chlorophyll, sunlight, water, and glucose in plain words and structured a 4-step exam answer.",
+            unlockedAt: "Just now (Live Demo)",
+          },
+          ...prev,
+        ];
+      });
+    }
+    setActiveTab(step.tab);
+  }, []);
+
+  useEffect(() => {
+    if (demoStepIdx === null || !demoAutoPlay) return;
+    const timer = window.setTimeout(() => {
+      if (demoStepIdx < DEMO_STEPS.length - 1) {
+        applyDemoStep(demoStepIdx + 1);
+      } else {
+        setDemoAutoPlay(false);
+      }
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [demoStepIdx, demoAutoPlay, applyDemoStep]);
+
+  const handleToggleDemo = () => {
+    if (demoStepIdx !== null) {
+      setDemoStepIdx(null);
+      return;
+    }
+    setDemoAutoPlay(true);
+    applyDemoStep(0);
+  };
+
+  const handleResetDemo = () => {
+    setDemoStepIdx(null);
+    setDemoAutoPlay(true);
+    setDyslexicMode(true);
+    setConcepts(CONCEPT_NODES);
+    setSelectedConceptId(CONCEPT_NODES[0].id);
+    setMasteryStates(INITIAL_MASTERY);
+    setMilestones(INITIAL_MILESTONES);
+    setStudent({
+      ...INITIAL_STUDENT,
+      id: "demo-visual",
+      name: "Maya (Visual)",
+    });
+    setActiveTopicQuery("");
+    setTopicInput("");
+    setActiveTab("home");
+    void loadBackendData("demo-visual");
+  };
+
+  if (activeTab === "focus") {
+    return (
+      <div className="relative">
+        <CalmCoStudy
+          peers={CO_STUDY_PEERS}
+          concepts={concepts}
+          selectedConcept={selectedConcept}
+          initialMinutes={focusLaunchMinutes}
+          autoStartSignal={focusAutoSignal}
+          onExitFocus={() => setActiveTab("home")}
+          onCompleteFocusBlock={(mins) => {
+            setStudent((prev) => ({
+              ...prev,
+              activeDaysCount: prev.activeDaysCount + 1,
+            }));
+            setMilestones((prev) => [
+              {
+                id: `gm-focus-${Date.now()}`,
+                studentId: student.id,
+                badgeType: "calm-focus",
+                title: `${mins}m Calm Focus Block`,
+                reflectionNote: `Completed a zero-pressure focus block on ${selectedConcept.title}.`,
+                unlockedAt: "Just now",
+              },
+              ...prev,
+            ]);
+          }}
+        />
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-[#FBF8F1] text-[#11221A] flex flex-col md:flex-row">
+    <div
+      className={`min-h-screen bg-[#FBF8F1] text-[#11221A] flex flex-col md:flex-row ${
+        dyslexicMode
+          ? "font-[family-name:var(--font-lexend)] tracking-[0.02em]"
+          : "font-[family-name:var(--font-jakarta)]"
+      }`}
+    >
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-full focus:bg-[#13281F] focus:text-[#F3C853] focus:text-xs focus:font-bold"
+      >
+        Skip to main content
+      </a>
       {/* Ryze Deep Forest Sidebar */}
       <aside className="w-full md:w-64 shrink-0 bg-[#0F2119] text-[#FBF8F1] px-4 py-6 flex flex-col justify-between">
         <div className="space-y-8">
@@ -279,7 +597,7 @@ export default function HomePage() {
           </div>
 
           {/* Primary Navigation */}
-          <nav className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-1 gap-1.5">
+          <nav aria-label="Primary navigation" className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-1 gap-1.5">
             {PRIMARY_NAV.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -287,6 +605,7 @@ export default function HomePage() {
                 <button
                   key={item.id}
                   type="button"
+                  aria-current={isActive ? "page" : undefined}
                   onClick={() => setActiveTab(item.id)}
                   className={`w-full px-3 py-2.5 rounded-2xl text-left flex items-center gap-3.5 transition-all cursor-pointer ${
                     isActive
@@ -327,8 +646,24 @@ export default function HomePage() {
               </button>
               <button
                 type="button"
-                onClick={() => setActiveTab("wellbeing")}
-                className="w-full px-3 py-2 rounded-xl text-left text-sm flex items-center gap-3 text-[#C4CFC8] hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
+                onClick={() => setActiveTab("calendar")}
+                className={`w-full px-3 py-2 rounded-xl text-left text-sm flex items-center gap-3 transition-colors cursor-pointer ${
+                  activeTab === "calendar"
+                    ? "bg-[#FBF8F1] text-[#11221A] font-bold"
+                    : "text-[#C4CFC8] hover:text-white hover:bg-white/5"
+                }`}
+              >
+                <Calendar className="w-4 h-4 text-[#9BB0A4]" />
+                <span>Calendar</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("rescue")}
+                className={`w-full px-3 py-2 rounded-xl text-left text-sm flex items-center gap-3 transition-colors cursor-pointer ${
+                  activeTab === "rescue"
+                    ? "bg-[#FBF8F1] text-[#11221A] font-bold"
+                    : "text-[#C4CFC8] hover:text-white hover:bg-white/5"
+                }`}
               >
                 <LifeBuoy className="w-4 h-4 text-[#9BB0A4]" />
                 <span>Rescue my plan</span>
@@ -376,6 +711,7 @@ export default function HomePage() {
                 type="text"
                 value={topicInput}
                 onChange={(e) => setTopicInput(e.target.value)}
+                aria-label="Search or enter any topic to learn"
                 placeholder="Learn any topic (e.g. binary search, photosynthesis)..."
                 className="w-full h-10 pl-9 pr-3 rounded-full bg-white border border-[#E6E0D4] text-xs text-[#11221A] placeholder-[#8B9890] focus:outline-none focus:border-[#2F6B4F]"
               />
@@ -389,7 +725,44 @@ export default function HomePage() {
             </button>
           </form>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleToggleDemo}
+              className={`h-10 px-3.5 rounded-full border inline-flex items-center gap-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                demoStepIdx !== null
+                  ? "bg-[#D97757] border-[#D97757] text-white"
+                  : "bg-[#F3C853] border-[#D99B26]/50 text-[#11221A] hover:bg-[#e5b93f]"
+              }`}
+            >
+              {demoStepIdx !== null ? (
+                <>
+                  <Square className="w-3 h-3 fill-current" />
+                  <span>Stop Demo</span>
+                </>
+              ) : (
+                <>
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                  <span>Run Demo</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleToggleDyslexicMode}
+              aria-pressed={dyslexicMode}
+              title="Switch between Dyslexic-friendly reading mode and Standard mode"
+              className={`h-10 px-3.5 rounded-full border inline-flex items-center gap-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                dyslexicMode
+                  ? "bg-[#13281F] border-[#13281F] text-[#F3C853]"
+                  : "bg-white border-[#E6E0D4] text-[#11221A] hover:bg-[#F4EFE4]"
+              }`}
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span>{dyslexicMode ? "Dyslexic Mode: ON" : "Standard Mode"}</span>
+            </button>
+
             <span
               className={`h-10 px-3 rounded-full border inline-flex items-center gap-1.5 text-[11px] font-semibold ${
                 apiConnected
@@ -445,7 +818,7 @@ export default function HomePage() {
         </header>
 
         {/* Main Content */}
-        <main className="flex-1 px-6 sm:px-10 py-6 max-w-6xl w-full mx-auto">
+        <main id="main-content" className="flex-1 px-6 sm:px-10 py-6 max-w-6xl w-full mx-auto">
           {activeTab === "home" && (
             <div className="space-y-6">
               {/* Greeting Hero */}
@@ -500,6 +873,45 @@ export default function HomePage() {
                       Try Exam Bridge
                     </button>
                   </div>
+
+                  {/* 7-Day Week Strip (from ryzeapp.org YOUR STREAK) */}
+                  <div className="pt-2 grid grid-cols-7 gap-1.5 max-w-md">
+                    {[
+                      { day: "Mon", state: "done" },
+                      { day: "Tue", state: "done" },
+                      { day: "Wed", state: "rest" },
+                      { day: "Thu", state: "today" },
+                      { day: "Fri", state: "ahead" },
+                      { day: "Sat", state: "ahead" },
+                      { day: "Sun", state: "ahead" },
+                    ].map((d) => (
+                      <button
+                        key={d.day}
+                        type="button"
+                        onClick={() => setActiveTab("calendar")}
+                        className={`py-1.5 px-1 rounded-xl text-center text-[10px] font-bold border transition-colors cursor-pointer ${
+                          d.state === "today"
+                            ? "bg-[#F3C853] border-[#F3C853] text-[#11221A]"
+                            : d.state === "done"
+                            ? "bg-white/15 border-white/15 text-white"
+                            : d.state === "rest"
+                            ? "bg-white/5 border-white/10 text-[#9BB0A4]"
+                            : "bg-transparent border-white/10 text-[#6D8276]"
+                        }`}
+                      >
+                        <span className="block">{d.day}</span>
+                        <span className="text-[9px] font-normal">
+                          {d.state === "today"
+                            ? "Today"
+                            : d.state === "done"
+                            ? "✓"
+                            : d.state === "rest"
+                            ? "Rest"
+                            : "·"}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 {/* Right Grace Icons + Circular Ring */}
@@ -531,6 +943,162 @@ export default function HomePage() {
                       </span>
                       <span className="text-[10px] text-[#9BB0A4]">exam-ready</span>
                     </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* YOUR FIRST WIN + 5-Mood Check-In (from ryzeapp.org/home) */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                {showFirstWin && (
+                  <div className="lg:col-span-6 rounded-3xl bg-white border border-[#E6E0D4] p-5 flex flex-wrap items-center justify-between gap-3 shadow-[0_2px_12px_rgba(17,34,26,0.03)]">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-[#D97757]">
+                        Your First Win
+                      </p>
+                      <h3 className="text-sm font-bold text-[#11221A] mt-0.5">
+                        Try one 10-minute focus session
+                      </h3>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFocusLaunchMinutes(10);
+                          setFocusAutoSignal((s) => s + 1);
+                          setActiveTab("focus");
+                        }}
+                        className="px-4 py-2 rounded-full bg-[#13281F] text-[#F3C853] text-xs font-bold cursor-pointer"
+                      >
+                        Start 10 minutes
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowFirstWin(false)}
+                        className="px-3 py-2 rounded-full text-xs font-semibold text-[#5A6B61] hover:text-[#11221A] cursor-pointer"
+                      >
+                        Not now
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div
+                  className={`${
+                    showFirstWin ? "lg:col-span-6" : "lg:col-span-12"
+                  } rounded-3xl bg-white border border-[#E6E0D4] p-5 flex flex-wrap items-center justify-between gap-3 shadow-[0_2px_12px_rgba(17,34,26,0.03)]`}
+                >
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-[#2F6B4F]">
+                      Wellbeing Check-In
+                    </p>
+                    <p className="text-xs font-bold text-[#11221A] mt-0.5">
+                      How are you feeling right now?
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {["Rough", "Low", "Okay", "Good", "Great"].map((mood) => (
+                      <button
+                        key={mood}
+                        type="button"
+                        onClick={() => setHomeMood(mood)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
+                          homeMood === mood
+                            ? "bg-[#13281F] border-[#13281F] text-[#F3C853]"
+                            : "bg-[#FBF8F1] border-[#E6E0D4] text-[#5A6B61] hover:text-[#11221A]"
+                        }`}
+                      >
+                        {mood}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Study Today's Plan + Next Exam (AI Auto-Generated) */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div className="lg:col-span-7 rounded-3xl bg-white border border-[#E6E0D4] p-6 space-y-4 shadow-[0_2px_12px_rgba(17,34,26,0.03)]">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#2F6B4F]">
+                        Study · Today&apos;s Calm Plan (AI Auto-Picked)
+                      </p>
+                      <h3 className="text-lg font-bold text-[#11221A] mt-0.5">
+                        3 Light Steps — Zero Manual Setup
+                      </h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("rescue")}
+                      className="text-xs font-bold text-[#D97757] hover:underline cursor-pointer"
+                    >
+                      Rescue plan →
+                    </button>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {[
+                      {
+                        step: "1. Visual & Playable Lab (10m)",
+                        detail: selectedConcept.title,
+                        action: () => setActiveTab("study"),
+                      },
+                      {
+                        step: "2. 15m Calm Focus Block",
+                        detail: "Gentle timer + quiet room",
+                        action: () => setActiveTab("focus"),
+                      },
+                      {
+                        step: "3. 1-Minute Confidence Check",
+                        detail: "Speak or tap blocks—no blank page",
+                        action: () => setActiveTab("exam"),
+                      },
+                    ].map((row) => (
+                      <button
+                        key={row.step}
+                        type="button"
+                        onClick={row.action}
+                        className="w-full rounded-2xl bg-[#FBF8F1] border border-[#E6E0D4] hover:border-[#2F6B4F] px-4 py-3 flex items-center justify-between text-left transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3">
+                          <CheckCircle2 className="w-4 h-4 text-[#2F6B4F] shrink-0" />
+                          <div>
+                            <p className="text-xs font-bold text-[#11221A]">{row.step}</p>
+                            <p className="text-[11px] text-[#5A6B61]">{row.detail}</p>
+                          </div>
+                        </div>
+                        <ArrowRight className="w-3.5 h-3.5 text-[#5A6B61]" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="lg:col-span-5 rounded-3xl bg-white border border-[#E6E0D4] p-6 flex flex-col justify-between space-y-4 shadow-[0_2px_12px_rgba(17,34,26,0.03)]">
+                  <div className="space-y-2">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F3C853]/30 text-[#11221A] text-[11px] font-bold">
+                      Next Exam · Mon, Dec 21
+                    </span>
+                    <h3 className="text-lg font-bold text-[#11221A]">
+                      {selectedConcept.title} Check-In
+                    </h3>
+                    <p className="text-xs text-[#5A6B61] leading-relaxed">
+                      Readiness: <strong className="text-[#11221A]">{ringPct}%</strong>. Practice explaining it out loud in 60 seconds to boost confidence.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("exam")}
+                      className="flex-1 py-2.5 px-4 rounded-full bg-[#13281F] text-[#FBF8F1] text-xs font-bold cursor-pointer"
+                    >
+                      Quick Mock Exam
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("calendar")}
+                      className="py-2.5 px-4 rounded-full bg-[#FBF8F1] border border-[#E6E0D4] text-[#11221A] text-xs font-bold cursor-pointer"
+                    >
+                      Calendar
+                    </button>
                   </div>
                 </div>
               </div>
@@ -625,13 +1193,124 @@ export default function HomePage() {
               student={student}
               milestones={milestones}
               onUseGraceDay={handleUseGraceDay}
+              onConfidenceBoost={(note) => {
+                setMilestones((prev) => [
+                  {
+                    id: `gm-win-${Date.now()}`,
+                    studentId: student.id,
+                    badgeType: "effort",
+                    title: "Daily Confidence Win",
+                    reflectionNote: note,
+                    unlockedAt: "Just now",
+                  },
+                  ...prev,
+                ]);
+              }}
             />
           )}
 
-          {activeTab === "focus" && (
-            <CalmCoStudy peers={CO_STUDY_PEERS} concepts={concepts} />
+          {activeTab === "calendar" && (
+            <CalendarView
+              concepts={concepts}
+              onStartStudy={(id) => {
+                setSelectedConceptId(id);
+                setActiveTab("study");
+              }}
+            />
+          )}
+
+          {activeTab === "rescue" && (
+            <RescuePlanView
+              concepts={concepts}
+              onApplyRescue={(id) => {
+                handleUseGraceDay();
+                setSelectedConceptId(id);
+                setActiveTab("study");
+              }}
+            />
           )}
         </main>
+
+        {/* Floating Interactive Demo Walkthrough Controller */}
+        {demoStepIdx !== null && (
+          <div
+            role="region"
+            aria-live="polite"
+            aria-label="Guided demo controller"
+            className="fixed bottom-5 right-5 z-50 max-w-sm w-[calc(100%-2.5rem)] rounded-3xl bg-[#13281F] text-[#FBF8F1] border border-[#254436] p-4 shadow-xl space-y-3"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-[#F3C853]">
+                Automated Demo · Step {demoStepIdx + 1} of {DEMO_STEPS.length}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDemoAutoPlay((v) => !v)}
+                  className="text-[11px] font-semibold text-[#F3C853] hover:underline cursor-pointer"
+                >
+                  {demoAutoPlay ? "Pause" : "Auto-Play"}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleResetDemo}
+                  className="text-[11px] font-semibold text-[#D97757] hover:underline cursor-pointer"
+                >
+                  Reset Demo
+                </button>
+              </div>
+            </div>
+            <div className="h-1 rounded-full bg-white/15 overflow-hidden">
+              <div
+                className="h-full bg-[#F3C853] transition-all duration-500"
+                style={{
+                  width: `${Math.round(((demoStepIdx + 1) / DEMO_STEPS.length) * 100)}%`,
+                }}
+              />
+            </div>
+            <div>
+              <span className="inline-flex px-2 py-0.5 rounded-full bg-white/10 text-[#F3C853] text-[10px] font-bold mb-1">
+                {DEMO_STEPS[demoStepIdx].phaseLabel}
+              </span>
+              <p className="text-sm font-bold text-white">
+                {DEMO_STEPS[demoStepIdx].title}
+              </p>
+              <p className="text-xs text-[#D6DFD9] mt-0.5 leading-relaxed">
+                {DEMO_STEPS[demoStepIdx].caption}
+              </p>
+              <p className="text-[11px] font-semibold text-[#DCE8D5] mt-1.5">
+                ✓ Impact: {DEMO_STEPS[demoStepIdx].impactNote}
+              </p>
+            </div>
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <button
+                type="button"
+                disabled={demoStepIdx === 0}
+                onClick={() => {
+                  setDemoAutoPlay(false);
+                  applyDemoStep(demoStepIdx - 1);
+                }}
+                className="px-3 py-1.5 rounded-full bg-white/10 text-xs font-semibold text-white disabled:opacity-40 cursor-pointer"
+              >
+                ← Prev
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDemoAutoPlay(false);
+                  if (demoStepIdx < DEMO_STEPS.length - 1) {
+                    applyDemoStep(demoStepIdx + 1);
+                  } else {
+                    handleResetDemo();
+                  }
+                }}
+                className="px-4 py-1.5 rounded-full bg-[#F3C853] text-[#11221A] text-xs font-bold cursor-pointer"
+              >
+                {demoStepIdx < DEMO_STEPS.length - 1 ? "Next Step →" : "Reset & Finish ✓"}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

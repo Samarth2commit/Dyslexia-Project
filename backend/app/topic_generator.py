@@ -276,15 +276,33 @@ async def _llm_topic_concept(topic: str, recommended_format: str) -> dict | None
         from google.genai import types
 
         client = genai.Client(api_key=settings.llm_api_key)
-        response = await client.aio.models.generate_content(
-            model=settings.llm_model,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json",
-                temperature=0.35,
-            ),
-        )
-        parsed = json.loads((response.text or "").strip())
+        if "gemma" in settings.llm_model.lower():
+            response = await client.aio.models.generate_content(
+                model=settings.llm_model,
+                contents=prompt,
+                config=types.GenerateContentConfig(temperature=0.35),
+            )
+        else:
+            try:
+                response = await client.aio.models.generate_content(
+                    model=settings.llm_model,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        temperature=0.35,
+                    ),
+                )
+            except Exception:
+                response = await client.aio.models.generate_content(
+                    model=settings.llm_model,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(temperature=0.35),
+                )
+        raw_text = (response.text or "").strip()
+        if raw_text.startswith("```"):
+            raw_text = re.sub(r"^```(?:json)?\s*", "", raw_text)
+            raw_text = re.sub(r"\s*```$", "", raw_text)
+        parsed = json.loads(raw_text)
 
         mermaid = _sanitize_mermaid(parsed.get("mermaid_code", ""), pretty)
         slides = []
@@ -315,6 +333,16 @@ async def _llm_topic_concept(topic: str, recommended_format: str) -> dict | None
         if not steps or not parsed.get("chunks"):
             return None
 
+        normalized_chunks = []
+        for idx, ch in enumerate(parsed.get("chunks", []), start=1):
+            normalized_chunks.append(
+                {
+                    "id": str(ch.get("id") or f"{slug}-{idx}"),
+                    "text": str(ch.get("text", "")),
+                    "audio_cue": str(ch.get("audio_cue", "")),
+                }
+            )
+
         video_title = str(
             parsed.get("video_search_title") or f"{pretty} Visual Walkthrough"
         )
@@ -328,7 +356,7 @@ async def _llm_topic_concept(topic: str, recommended_format: str) -> dict | None
             "recommended_format": recommended_format,
             "mermaid_code": mermaid,
             "animation_steps": steps,
-            "chunks": parsed["chunks"],
+            "chunks": normalized_chunks,
             "visual_slides": slides,
             "related_videos": [
                 {

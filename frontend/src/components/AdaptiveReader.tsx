@@ -25,6 +25,7 @@ import {
   ConceptVisualPanel,
   GlossaryMiniIcon,
 } from "@/components/ConceptDiagram";
+import { PlayableModel } from "@/components/PlayableModel";
 import {
   fetchGlossaryTerm,
   mapApiGlossaryTerm,
@@ -423,6 +424,56 @@ export function AdaptiveReader({
         />
       )}
 
+      {/* Interactive Playable Model */}
+      <PlayableModel
+        conceptTitle={concept.title}
+        conceptId={concept.id}
+        animationSteps={concept.animationSteps}
+      />
+
+      {/* Focus Card Reader Control Strip */}
+      {preferences.readingRuler && concept.microCards.length > 0 && (
+        <div
+          role="region"
+          aria-live="polite"
+          aria-label="Focus Card Reader controls"
+          className="rounded-2xl bg-[#DCE8D5]/70 border border-[#B8CFA9] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2"
+        >
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#11221A]">
+            <Eye className="w-4 h-4 text-[#2F6B4F]" />
+            <span>
+              Focus Card Reader Active — Spotlight on Card{" "}
+              {Math.min(activeCardIndex + 1, concept.microCards.length)} of{" "}
+              {concept.microCards.length}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() =>
+                setActiveCardIndex((i) => Math.max(0, i - 1))
+              }
+              disabled={activeCardIndex === 0}
+              className="px-3 py-1 rounded-full bg-white border border-[#E6E0D4] text-xs font-semibold text-[#11221A] disabled:opacity-40 cursor-pointer"
+            >
+              ← Prev Card
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setActiveCardIndex((i) =>
+                  Math.min(concept.microCards.length - 1, i + 1)
+                )
+              }
+              disabled={activeCardIndex >= concept.microCards.length - 1}
+              className="px-3 py-1 rounded-full bg-[#13281F] text-[#FBF8F1] text-xs font-semibold disabled:opacity-40 cursor-pointer"
+            >
+              Next Card →
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Chunked Micro-Cards + Pop-Out Side Panel */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-8 space-y-4">
@@ -436,9 +487,11 @@ export function AdaptiveReader({
                   onLogSignal("visual_dwell");
                 }}
                 className={`rounded-3xl border p-6 transition-all duration-200 shadow-[0_2px_12px_rgba(17,34,26,0.03)] ${tint.cardBg} ${tint.border} ${fontClass} ${
-                  isFocused
-                    ? "opacity-100 ring-2 ring-[#2F6B4F]/25"
-                    : "opacity-55 hover:opacity-85"
+                  preferences.readingRuler && isFocused
+                    ? "opacity-100 ring-2 ring-[#D99B26]/60 border-l-4 border-l-[#D99B26]"
+                    : isFocused
+                    ? "opacity-100"
+                    : "opacity-35 blur-[0.4px] hover:opacity-75 hover:blur-none cursor-pointer"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 mb-3">

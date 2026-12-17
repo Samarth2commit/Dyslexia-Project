@@ -220,10 +220,14 @@ export function ConceptVisualPanel({
     return () => window.clearInterval(timer);
   }, [isPlaying, animationSteps.length]);
 
-  const parsedNodes = useMemo(
-    () => (mermaidCode ? parseMermaidFlowchart(mermaidCode) : []),
-    [mermaidCode]
-  );
+  const parsedNodes = useMemo(() => {
+    const fromMermaid = mermaidCode ? parseMermaidFlowchart(mermaidCode) : [];
+    if (fromMermaid.length > 0) return fromMermaid;
+    return animationSteps.map((s) => ({
+      id: s.nodeId || String(s.step),
+      label: s.title,
+    }));
+  }, [mermaidCode, animationSteps]);
 
   const showOnlineImage =
     visualSource === "online_image" && Boolean(visualDiagramUrl) && !imgFailed;
@@ -234,7 +238,7 @@ export function ConceptVisualPanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#2F6B4F]">
-            {showOnlineImage ? "Visual Diagram (Online)" : "Interactive Step Flowchart"}
+            {showOnlineImage ? "Visual Diagram + Step Animator" : "Interactive Step Flowchart"}
           </span>
           <h3 className="text-base font-bold text-[#11221A]">{title}</h3>
         </div>
@@ -244,15 +248,22 @@ export function ConceptVisualPanel({
             <button
               type="button"
               onClick={() => {
+                if (!isPlaying) {
+                  setActiveStepIdx((prev) => (prev + 1) % animationSteps.length);
+                }
                 setIsPlaying((v) => !v);
                 onStepInteract?.();
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FBF8F1] border border-[#E6E0D4] text-xs font-semibold text-[#11221A] hover:bg-[#F4EFE4] cursor-pointer"
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-xs font-bold transition-colors cursor-pointer ${
+                isPlaying
+                  ? "bg-[#13281F] border-[#13281F] text-[#F3C853]"
+                  : "bg-[#FBF8F1] border-[#E6E0D4] text-[#11221A] hover:bg-[#F4EFE4]"
+              }`}
             >
               {isPlaying ? (
                 <>
-                  <Pause className="w-3.5 h-3.5 text-[#D97757]" />
-                  Pause Steps
+                  <Pause className="w-3.5 h-3.5" />
+                  Pause Animation
                 </>
               ) : (
                 <>
@@ -276,18 +287,20 @@ export function ConceptVisualPanel({
         </div>
       </div>
 
-      {showOnlineImage ? (
+      {showOnlineImage && (
         <div className="rounded-2xl bg-[#FBF8F1] border border-[#E6E0D4] p-4 flex items-center justify-center overflow-hidden">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={visualDiagramUrl}
             alt={`${title} visual diagram`}
             onError={() => setImgFailed(true)}
-            className="max-h-64 w-auto object-contain rounded-xl"
+            className="max-h-56 w-auto object-contain rounded-xl"
           />
         </div>
-      ) : parsedNodes.length > 0 ? (
-        <div className="rounded-2xl bg-[#FBF8F1] border border-[#E6E0D4] p-4 overflow-x-auto">
+      )}
+
+      {parsedNodes.length > 0 && (
+        <div className="rounded-2xl bg-[#FBF8F1] border border-[#E6E0D4] p-4 overflow-x-auto space-y-3">
           <div className="flex flex-wrap items-center gap-2.5">
             {parsedNodes.map((node, idx) => {
               const isActive = activeStep?.nodeId === node.id || activeStepIdx === idx;
@@ -300,9 +313,9 @@ export function ConceptVisualPanel({
                       setActiveStepIdx(Math.min(idx, Math.max(0, animationSteps.length - 1)));
                       onStepInteract?.();
                     }}
-                    className={`px-4 py-2.5 rounded-2xl border text-left transition-all cursor-pointer ${
+                    className={`px-4 py-2.5 rounded-2xl border text-left transition-all duration-300 cursor-pointer ${
                       isActive
-                        ? "bg-[#13281F] border-[#13281F] text-[#FBF8F1] ring-2 ring-[#F3C853]/70 scale-[1.02]"
+                        ? "bg-[#13281F] border-[#13281F] text-[#FBF8F1] ring-2 ring-[#F3C853]/80 scale-[1.03] shadow-sm"
                         : "bg-white border-[#E6E0D4] text-[#11221A] hover:border-[#2F6B4F]"
                     }`}
                   >
@@ -316,14 +329,30 @@ export function ConceptVisualPanel({
                     <span className="text-xs font-bold">{node.label}</span>
                   </button>
                   {idx < parsedNodes.length - 1 && (
-                    <span className="text-[#5A6B61] font-bold text-sm">→</span>
+                    <span
+                      className={`font-bold text-sm transition-colors ${
+                        idx < activeStepIdx ? "text-[#2F6B4F]" : "text-[#C4CFC8]"
+                      }`}
+                    >
+                      →
+                    </span>
                   )}
                 </React.Fragment>
               );
             })}
           </div>
+          {animationSteps.length > 1 && (
+            <div className="h-1.5 rounded-full bg-[#E6E0D4] overflow-hidden">
+              <div
+                className="h-full bg-[#2F6B4F] transition-all duration-500"
+                style={{
+                  width: `${Math.round(((activeStepIdx + 1) / animationSteps.length) * 100)}%`,
+                }}
+              />
+            </div>
+          )}
         </div>
-      ) : null}
+      )}
 
       {activeStep && (
         <div className="rounded-2xl bg-[#FBF8F1] border border-[#E6E0D4] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

@@ -72,3 +72,12 @@ create table if not exists public.exam_attempts (
   milestone_unlocked text not null default '',
   created_at timestamptz not null default now()
 );
+
+-- Idempotent column migrations for existing Supabase tables
+alter table public.concepts add column if not exists visual_source text not null default 'mermaid_fallback';
+alter table public.concepts add column if not exists mermaid_code text not null default '';
+alter table public.concepts add column if not exists animation_steps jsonb not null default '[]'::jsonb;
+alter table public.concepts add column if not exists visual_slides jsonb not null default '[]'::jsonb;
+alter table public.concepts add column if not exists related_videos jsonb not null default '[]'::jsonb;
+alter table public.mastery_states add column if not exists visual_affinity double precision not null default 0.5;
+alter table public.mastery_states add column if not exists audio_affinity double precision not null default 0.5;
