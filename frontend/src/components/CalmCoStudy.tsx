@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Volume2,
   Play,
@@ -8,29 +8,27 @@ import {
   RotateCcw,
   Plus,
   Bell,
-  Sparkles,
   LogOut,
   Trash2,
+  CheckCircle2,
+  Move,
+  Palette,
 } from "lucide-react";
-import { ConceptNode, CoStudyPeer } from "@/types/udl";
-
-interface StickyNote {
-  id: string;
-  text: string;
-  color: string;
-  x: number;
-  y: number;
-}
+import { ConceptNode, CoStudyPeer, FocusNote } from "@/types/udl";
+import { deleteNoteApi, fetchNotes, saveNote } from "@/lib/api";
 
 const NOTE_COLORS = [
-  { name: "Butter", bg: "bg-[#FDE68A]", border: "border-[#F59E0B]/40" },
-  { name: "Rose", bg: "bg-[#FECDD3]", border: "border-[#FB7185]/40" },
-  { name: "Sky", bg: "bg-[#BFDBFE]", border: "border-[#60A5FA]/40" },
-  { name: "Mint", bg: "bg-[#BBF7D0]", border: "border-[#34D399]/40" },
-  { name: "Sand", bg: "bg-[#F5EFE6]", border: "border-[#D6CFC2]" },
+  { name: "Butter", hex: "#FDE68A" },
+  { name: "Rose", hex: "#FECDD3" },
+  { name: "Sky", hex: "#BFDBFE" },
+  { name: "Mint", hex: "#BBF7D0" },
+  { name: "Sand", hex: "#F5EFE6" },
 ];
 
+type AmbientSound = "silent" | "soft-rain" | "pink-noise" | "binaural-lofi";
+
 interface CalmCoStudyProps {
+  studentId?: string;
   peers: CoStudyPeer[];
   concepts: ConceptNode[];
   selectedConcept?: ConceptNode;
@@ -41,6 +39,7 @@ interface CalmCoStudyProps {
 }
 
 export function CalmCoStudy({
+  studentId = "demo-visual",
   peers,
   concepts,
   selectedConcept,
@@ -50,37 +49,180 @@ export function CalmCoStudy({
   onCompleteFocusBlock,
 }: CalmCoStudyProps) {
   const [durationMins, setDurationMins] = useState<number>(initialMinutes);
-  const [blocksCount, setBlocksCount] = useState<number>(2);
-  const [guidedBreaks, setGuidedBreaks] = useState<boolean>(true);
+  const [customMinsInput, setCustomMinsInput] = useState<string>(String(initialMinutes));
   const [secondsLeft, setSecondsLeft] = useState<number>(initialMinutes * 60);
   const [isRunning, setIsRunning] = useState<boolean>(autoStartSignal > 0);
-  const [ambientMode, setAmbientMode] = useState<"silent" | "brown-noise" | "calm-hum">("silent");
+  const [ambientMode, setAmbientMode] = useState<AmbientSound>("silent");
   const [ambientVol, setAmbientVol] = useState<number>(40);
   const [bellOn, setBellOn] = useState<boolean>(true);
-  const [bellVol, setBellVol] = useState<number>(65);
+  const [timerFinishedBanner, setTimerFinishedBanner] = useState<boolean>(false);
 
   const activeTaskTitle = selectedConcept?.title ?? concepts[0]?.title ?? "Study";
-  const [activeNoteColor, setActiveNoteColor] = useState<number>(0);
-  const [notes, setNotes] = useState<StickyNote[]>([
+  const storageKey = `ryze_focus_notes_${studentId}`;
+
+  const [notes, setNotes] = useState<FocusNote[]>([
     {
       id: "note-1",
-      text: `${activeTaskTitle}: Focus on the 1 core visual + plain meaning first.`,
-      color: NOTE_COLORS[0].bg,
+      student_id: studentId,
+      title: "Core Idea",
+      description: `${activeTaskTitle}: Focus on the 1 core visual + plain meaning first.`,
+      color: NOTE_COLORS[0].hex,
+      linked_topic: activeTaskTitle,
+      completed: false,
       x: 24,
-      y: 28,
+      y: 24,
+      width: 270,
+      height: 205,
     },
   ]);
 
+  const [openPaletteId, setOpenPaletteId] = useState<string | null>(null);
+  const draggingRef = useRef<{
+    id: string;
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+  } | null>(null);
+  const canvasRef = useRef<HTMLDivElement | null>(null);
+
   const audioCtxRef = useRef<AudioContext | null>(null);
-  const sourceNodeRef = useRef<AudioNode | null>(null);
+  const sourceNodesRef = useRef<AudioNode[]>([]);
   const gainNodeRef = useRef<GainNode | null>(null);
+
+  // Load persistent notes from backend with localStorage fallback
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const res = await fetchNotes(studentId);
+        if (!cancelled && res.notes && res.notes.length > 0) {
+          setNotes(res.notes);
+          if (typeof window !== "undefined") {
+            window.localStorage.setItem(storageKey, JSON.stringify(res.notes));
+          }
+          return;
+        }
+      } catch {
+        // Fallback to localStorage
+      }
+      if (typeof window !== "undefined") {
+        try {
+          const raw = window.localStorage.getItem(storageKey);
+          if (!cancelled && raw) {
+            const parsed = JSON.parse(raw) as FocusNote[];
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              setNotes(parsed);
+            }
+          }
+        } catch {
+          // ignore
+        }
+      }
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [studentId, storageKey]);
+
+  const persistNote = useCallback(
+    (note: FocusNote, updatedList: FocusNote[]) => {
+      if (typeof window !== "undefined") {
+        try {
+          window.localStorage.setItem(storageKey, JSON.stringify(updatedList));
+        } catch {
+          // ignore
+        }
+      }
+      void saveNote(studentId, note).catch(() => {});
+    },
+    [studentId, storageKey]
+  );
+
+  const updateNote = (id: string, patch: Partial<FocusNote>, syncBackend = true) => {
+    setNotes((prev) => {
+      const next = prev.map((n) => (n.id === id ? { ...n, ...patch } : n));
+      const target = next.find((n) => n.id === id);
+      if (target && syncBackend) {
+        persistNote(target, next);
+      } else if (typeof window !== "undefined") {
+        try {
+          window.localStorage.setItem(storageKey, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+      }
+      return next;
+    });
+  };
+
+  const addNote = () => {
+    const idx = notes.length;
+    const newNote: FocusNote = {
+      id: `note-${Date.now()}`,
+      student_id: studentId,
+      title: `Study Card ${idx + 1}`,
+      description: "Write a key takeaway, formula, or reminder…",
+      color: NOTE_COLORS[idx % NOTE_COLORS.length].hex,
+      linked_topic: activeTaskTitle,
+      completed: false,
+      x: 32 + (idx % 3) * 40,
+      y: 32 + (idx % 3) * 32,
+      width: 270,
+      height: 205,
+    };
+    const next = [...notes, newNote];
+    setNotes(next);
+    persistNote(newNote, next);
+  };
+
+  const removeNote = (id: string) => {
+    const next = notes.filter((n) => n.id !== id);
+    setNotes(next);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(storageKey, JSON.stringify(next));
+    }
+    void deleteNoteApi(studentId, id).catch(() => {});
+  };
+
+  const playBellAndVibrate = useCallback(() => {
+    if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+      try {
+        navigator.vibrate([220, 100, 220]);
+      } catch {
+        // ignore
+      }
+    }
+    if (!bellOn || typeof window === "undefined") return;
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(528, ctx.currentTime);
+      gain.gain.setValueAtTime(0.18, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.6);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 1.6);
+    } catch {
+      // ignore
+    }
+  }, [bellOn]);
 
   useEffect(() => {
     if (autoStartSignal > 0) {
       setDurationMins(initialMinutes);
+      setCustomMinsInput(String(initialMinutes));
       setSecondsLeft(initialMinutes * 60);
-      setAmbientMode("brown-noise");
       setIsRunning(true);
+      setTimerFinishedBanner(false);
     }
   }, [autoStartSignal, initialMinutes]);
 
@@ -90,6 +232,8 @@ export function CalmCoStudy({
       setSecondsLeft((prev) => {
         if (prev <= 1) {
           setIsRunning(false);
+          setTimerFinishedBanner(true);
+          playBellAndVibrate();
           onCompleteFocusBlock?.(durationMins);
           return durationMins * 60;
         }
@@ -97,24 +241,27 @@ export function CalmCoStudy({
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [isRunning, durationMins, onCompleteFocusBlock]);
+  }, [isRunning, durationMins, onCompleteFocusBlock, playBellAndVibrate]);
 
   useEffect(() => {
     if (gainNodeRef.current) {
-      gainNodeRef.current.gain.value = (ambientVol / 100) * 0.08;
+      gainNodeRef.current.gain.value = (ambientVol / 100) * 0.09;
     }
   }, [ambientVol]);
 
+  // Scientifically proven focus audio synthesis (Soft Rain, Pink Noise, Gentle Binaural Lo-Fi)
   useEffect(() => {
     const stopAudio = () => {
-      if (sourceNodeRef.current && "stop" in sourceNodeRef.current) {
-        try {
-          (sourceNodeRef.current as AudioBufferSourceNode | OscillatorNode).stop();
-        } catch {
-          // ignore
+      for (const node of sourceNodesRef.current) {
+        if ("stop" in node) {
+          try {
+            (node as AudioBufferSourceNode | OscillatorNode).stop();
+          } catch {
+            // ignore
+          }
         }
       }
-      sourceNodeRef.current = null;
+      sourceNodesRef.current = [];
       gainNodeRef.current = null;
       if (audioCtxRef.current) {
         void audioCtxRef.current.close();
@@ -133,428 +280,408 @@ export function CalmCoStudy({
     const ctx = new AudioCtx();
     audioCtxRef.current = ctx;
     const gain = ctx.createGain();
-    gain.gain.value = (ambientVol / 100) * 0.08;
+    gain.gain.value = (ambientVol / 100) * 0.09;
     gain.connect(ctx.destination);
     gainNodeRef.current = gain;
 
-    if (ambientMode === "brown-noise") {
-      const bufferSize = ctx.sampleRate * 2;
+    if (ambientMode === "pink-noise" || ambientMode === "soft-rain") {
+      const bufferSize = ctx.sampleRate * 3;
       const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
       const data = buffer.getChannelData(0);
-      let lastOut = 0.0;
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
       for (let i = 0; i < bufferSize; i++) {
         const white = Math.random() * 2 - 1;
-        data[i] = (lastOut + 0.02 * white) / 1.02;
-        lastOut = data[i];
-        data[i] *= 2.5;
+        b0 = 0.99886 * b0 + white * 0.0555179;
+        b1 = 0.99332 * b1 + white * 0.0750759;
+        b2 = 0.96900 * b2 + white * 0.1538520;
+        b3 = 0.86650 * b3 + white * 0.3104856;
+        b4 = 0.55000 * b4 + white * 0.5329522;
+        b5 = -0.7616 * b5 - white * 0.0168980;
+        data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.05;
+        b6 = white * 0.115926;
       }
-      const noise = ctx.createBufferSource();
-      noise.buffer = buffer;
-      noise.loop = true;
-      noise.connect(gain);
-      noise.start();
-      sourceNodeRef.current = noise;
-    } else {
-      const osc = ctx.createOscillator();
-      osc.type = "sine";
-      osc.frequency.value = 174;
-      osc.connect(gain);
-      osc.start();
-      sourceNodeRef.current = osc;
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+
+      if (ambientMode === "soft-rain") {
+        const filter = ctx.createBiquadFilter();
+        filter.type = "bandpass";
+        filter.frequency.value = 950;
+        filter.Q.value = 0.65;
+        src.connect(filter);
+        filter.connect(gain);
+      } else {
+        src.connect(gain);
+      }
+      src.start();
+      sourceNodesRef.current.push(src);
+    } else if (ambientMode === "binaural-lofi") {
+      // Gentle 10Hz alpha binaural hum (200Hz + 210Hz)
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      osc1.type = "sine";
+      osc2.type = "sine";
+      osc1.frequency.value = 200;
+      osc2.frequency.value = 210;
+      osc1.connect(gain);
+      osc2.connect(gain);
+      osc1.start();
+      osc2.start();
+      sourceNodesRef.current.push(osc1, osc2);
     }
 
     return stopAudio;
-  }, [ambientMode]);
+  }, [ambientMode, ambientVol]);
 
-  const playTestBell = () => {
-    if (typeof window === "undefined") return;
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(528, ctx.currentTime);
-    gain.gain.setValueAtTime((bellVol / 100) * 0.15, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.2);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 1.2);
+  const minsDisplay = String(Math.floor(secondsLeft / 60)).padStart(2, "0");
+  const secsDisplay = String(secondsLeft % 60).padStart(2, "0");
+
+  const applyDuration = (mins: number) => {
+    const clamped = Math.min(120, Math.max(1, mins));
+    setDurationMins(clamped);
+    setCustomMinsInput(String(clamped));
+    setSecondsLeft(clamped * 60);
+    setIsRunning(false);
+    setTimerFinishedBanner(false);
   };
-
-  const addNote = () => {
-    const color = NOTE_COLORS[activeNoteColor] ?? NOTE_COLORS[0];
-    setNotes((prev) => [
-      ...prev,
-      {
-        id: `note-${Date.now()}`,
-        text: "Type a quick formula, keyword, or reminder...",
-        color: color.bg,
-        x: 30 + (prev.length * 18) % 120,
-        y: 35 + (prev.length * 22) % 110,
-      },
-    ]);
-  };
-
-  const mm = String(Math.floor(secondsLeft / 60)).padStart(2, "0");
-  const ss = String(secondsLeft % 60).padStart(2, "0");
-  const progressPct = Math.round(
-    ((durationMins * 60 - secondsLeft) / Math.max(1, durationMins * 60)) * 100
-  );
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#0F2119] via-[#13281F] to-[#1A3327] text-[#FBF8F1] p-5 sm:p-8 flex flex-col gap-6">
-      {/* Top Bar matching Screenshot 130155 */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={onExitFocus}
-          className="text-2xl font-extrabold tracking-tight text-white cursor-pointer"
-        >
-          ryze<span className="text-[#F3C853]">.</span>
-        </button>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 text-xs font-medium text-[#DCE8D5] inline-flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-[#F3C853] animate-calm-pulse" />
-            {peers.length + 1} studying quietly
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#DCE8D5] text-[#11221A] text-xs font-medium mb-2.5">
+            <Volume2 className="w-3.5 h-3.5 text-[#2F6B4F]" />
+            Focus Space &amp; Persistent Spatial Notes
           </span>
-          {onExitFocus && (
+          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#11221A]">
+            Calm Focus &amp; Excalidraw-Style Notes
+            <span className="text-[#D97757]">.</span>
+          </h2>
+        </div>
+
+        {onExitFocus && (
+          <button
+            type="button"
+            onClick={onExitFocus}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-[#E6E0D4] text-xs font-semibold text-[#5A6B61] hover:text-[#11221A] cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" /> Exit Focus
+          </button>
+        )}
+      </div>
+
+      {/* Timer + Focus Audio Row */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-6 rounded-3xl bg-gradient-to-br from-[#13281F] to-[#1B362A] text-[#FBF8F1] p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#F3C853]">
+              Flexible Focus Timer
+            </span>
             <button
               type="button"
-              onClick={onExitFocus}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold text-white cursor-pointer"
+              onClick={() => setBellOn((v) => !v)}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#D6DFD9] cursor-pointer"
             >
-              <LogOut className="w-3.5 h-3.5" />
-              Exit
+              <Bell className={`w-3.5 h-3.5 ${bellOn ? "text-[#F3C853]" : "opacity-40"}`} />
+              {bellOn ? "Bell + Vibrate ON" : "Bell OFF"}
             </button>
+          </div>
+
+          <div className="text-5xl font-extrabold tracking-tight font-mono text-center py-2">
+            {minsDisplay}:{secsDisplay}
+          </div>
+
+          {timerFinishedBanner && (
+            <div className="rounded-2xl bg-[#F3C853] text-[#11221A] px-4 py-2.5 text-xs font-extrabold text-center">
+              🔔 Focus block complete! Great calm effort—take a quick stretch.
+            </div>
           )}
+
+          {/* Presets + Custom Duration */}
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {[10, 15, 25, 45].map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => applyDuration(m)}
+                className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
+                  durationMins === m
+                    ? "bg-[#F3C853] text-[#11221A]"
+                    : "bg-white/10 text-[#FBF8F1] hover:bg-white/20"
+                }`}
+              >
+                {m}m
+              </button>
+            ))}
+            <div className="inline-flex items-center gap-1 bg-white/10 rounded-full px-2.5 py-1">
+              <input
+                type="number"
+                min={1}
+                max={120}
+                value={customMinsInput}
+                onChange={(e) => setCustomMinsInput(e.target.value)}
+                className="w-12 bg-transparent text-xs font-bold text-white text-center outline-none"
+                aria-label="Custom minutes"
+              />
+              <button
+                type="button"
+                onClick={() => applyDuration(Number(customMinsInput) || 15)}
+                className="text-[11px] font-bold text-[#F3C853] cursor-pointer"
+              >
+                Set
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-center gap-3 pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                setTimerFinishedBanner(false);
+                setIsRunning((r) => !r);
+              }}
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#F3C853] hover:bg-[#e5b93f] text-[#11221A] text-xs font-extrabold cursor-pointer"
+            >
+              {isRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+              {isRunning ? "Pause" : "Start Focus"}
+            </button>
+            <button
+              type="button"
+              onClick={() => applyDuration(durationMins)}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" /> Reset
+            </button>
+          </div>
+        </div>
+
+        {/* Scientifically Proven Focus Audio */}
+        <div className="lg:col-span-6 rounded-3xl bg-white border border-[#E6E0D4] p-6 space-y-4">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-[#2F6B4F]">
+              Science-Backed Focus Audio
+            </p>
+            <h3 className="text-base font-bold text-[#11221A]">
+              Gentle Soundscapes (Zero Harsh Static)
+            </h3>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            {[
+              { id: "silent" as const, label: "Silent Mode", desc: "Pure quiet" },
+              { id: "soft-rain" as const, label: "Soft Rain", desc: "Bandpass rain drops" },
+              { id: "pink-noise" as const, label: "Pink Noise (1/f)", desc: "Deep focus masking" },
+              { id: "binaural-lofi" as const, label: "Alpha Binaural", desc: "Calm 10Hz hum" },
+            ].map((snd) => (
+              <button
+                key={snd.id}
+                type="button"
+                onClick={() => setAmbientMode(snd.id)}
+                className={`text-left rounded-2xl border p-3 transition-all cursor-pointer ${
+                  ambientMode === snd.id
+                    ? "bg-[#DCE8D5] border-[#2F6B4F]"
+                    : "bg-[#FBF8F1] border-[#E6E0D4] hover:border-[#2F6B4F]/50"
+                }`}
+              >
+                <p className="text-xs font-bold text-[#11221A]">{snd.label}</p>
+                <p className="text-[11px] text-[#5A6B61]">{snd.desc}</p>
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-3 pt-1">
+            <span className="text-xs font-semibold text-[#5A6B61]">Volume: {ambientVol}%</span>
+            <input
+              type="range"
+              min={5}
+              max={100}
+              value={ambientVol}
+              onChange={(e) => setAmbientVol(Number(e.target.value))}
+              className="flex-1 accent-[#2F6B4F]"
+            />
+          </div>
+
+          <p className="text-[11px] text-[#5A6B61]">
+            {peers.length} quiet peers studying alongside you—no leaderboards, just calm presence.
+          </p>
         </div>
       </div>
 
-      {/* Main 2-Column Focus Studio Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start flex-1">
-        {/* Left: Timer, Blocks, Guided Breaks, Ambient Sound, Bell */}
-        <div className="lg:col-span-5 space-y-5">
+      {/* Excalidraw-Style Spatial Note Canvas */}
+      <div className="rounded-3xl bg-white border border-[#E6E0D4] p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-widest text-[#9BB0A4]">
-              FOCUS SPACE
+            <p className="text-xs font-bold uppercase tracking-wider text-[#2F6B4F]">
+              Persistent Visual Note Canvas (Auto-Saved)
             </p>
-            <p className="text-xs text-[#B8C7BE] mt-1">
-              Independent session · {activeTaskTitle}
-            </p>
-            <h1 className="text-2xl font-extrabold text-white mt-1">
-              {isRunning ? "Stay in your calm flow" : "Ready when you are"}
-            </h1>
-          </div>
-
-          {/* Glowing Circular Ring Timer */}
-          <div className="flex items-center gap-6">
-            <div
-              className="w-48 h-48 rounded-full flex items-center justify-center relative shadow-[0_0_40px_rgba(243,200,83,0.12)]"
-              style={{
-                background: `conic-gradient(#F3C853 ${progressPct}%, rgba(220,232,213,0.22) 0)`,
-              }}
-            >
-              <div className="w-40 h-40 rounded-full bg-[#12261D] flex flex-col items-center justify-center text-center">
-                <span className="text-4xl font-extrabold font-mono text-white tracking-tight">
-                  {mm}:{ss}
-                </span>
-                <span className="text-[10px] font-bold uppercase tracking-widest text-[#9BB0A4] mt-1.5">
-                  TOTAL FOCUS
-                </span>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[#9BB0A4]">
-                Block Length
-              </p>
-              <div className="flex flex-col gap-1.5">
-                {[10, 15, 25, 45].map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => {
-                      setIsRunning(false);
-                      setDurationMins(m);
-                      setSecondsLeft(m * 60);
-                    }}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold border text-left cursor-pointer ${
-                      durationMins === m
-                        ? "bg-[#F3C853] border-[#F3C853] text-[#11221A]"
-                        : "bg-white/5 border-white/15 text-[#D6DFD9] hover:bg-white/10"
-                    }`}
-                  >
-                    {m} min
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Number of Focus Blocks + Ryze Guided Breaks */}
-          <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[#9BB0A4]">
-                Number of focus blocks
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setBlocksCount((b) => Math.max(1, b - 1))}
-                  className="w-7 h-7 rounded-full bg-white/10 text-sm font-bold text-white cursor-pointer"
-                >
-                  -
-                </button>
-                <span className="text-sm font-bold w-4 text-center">{blocksCount}</span>
-                <button
-                  type="button"
-                  onClick={() => setBlocksCount((b) => Math.min(4, b + 1))}
-                  className="w-7 h-7 rounded-full bg-white/10 text-sm font-bold text-white cursor-pointer"
-                >
-                  +
-                </button>
-              </div>
-            </div>
-
-            <div className="rounded-xl bg-[#193528] border border-[#F3C853]/30 p-3 flex items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-bold text-white">Ryze Guided Breaks</p>
-                <p className="text-[11px] text-[#B8C7BE]">
-                  A quick pen-and-paper reset (1–5 min) in each break.
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-pressed={guidedBreaks}
-                onClick={() => setGuidedBreaks((v) => !v)}
-                className={`w-11 h-6 rounded-full transition-colors p-0.5 cursor-pointer shrink-0 ${
-                  guidedBreaks ? "bg-[#F3C853]" : "bg-white/20"
-                }`}
-              >
-                <span
-                  className={`block w-5 h-5 rounded-full bg-[#11221A] transition-transform ${
-                    guidedBreaks ? "translate-x-5" : "translate-x-0"
-                  }`}
-                />
-              </button>
-            </div>
-
-            <p className="text-xs text-[#F3C853] font-semibold">
-              {blocksCount} × {durationMins} min of focus ({blocksCount * durationMins} min){" "}
-              {guidedBreaks ? "with guided break." : ""}
+            <p className="text-xs text-[#5A6B61]">
+              Drag cards anywhere, resize corners, pick colors, link syllabus topics, and mark completed.
             </p>
           </div>
-
-          {/* Start / Auto-Start Controls */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setIsRunning((r) => !r)}
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#F3C853] hover:bg-[#e5b93f] text-[#11221A] text-xs font-bold cursor-pointer"
-            >
-              {isRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-              {isRunning ? "Pause focusing" : "Start focusing"}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setDurationMins(15);
-                setSecondsLeft(15 * 60);
-                setAmbientMode("brown-noise");
-                setIsRunning(true);
-              }}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/15 text-xs font-semibold text-white cursor-pointer"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-[#F3C853]" />
-              Auto-Start Smart Focus
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setIsRunning(false);
-                setSecondsLeft(durationMins * 60);
-              }}
-              className="inline-flex items-center gap-1 px-3.5 py-2.5 rounded-full bg-white/5 hover:bg-white/10 text-xs text-[#B8C7BE] cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Reset
-            </button>
-          </div>
-
-          {/* Ambient Sound + Bell Cards (exact Screenshot 130207) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-2.5">
-              <p className="text-xs font-bold text-white flex items-center gap-1.5">
-                <Volume2 className="w-3.5 h-3.5 text-[#F3C853]" />
-                Ambient sound
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {(
-                  [
-                    { id: "silent", label: "Off" },
-                    { id: "brown-noise", label: "Brown Noise" },
-                    { id: "calm-hum", label: "Warm Hum" },
-                  ] as const
-                ).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setAmbientMode(opt.id)}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border cursor-pointer ${
-                      ambientMode === opt.id
-                        ? "bg-[#F3C853] border-[#F3C853] text-[#11221A]"
-                        : "bg-white/5 border-white/15 text-[#B8C7BE]"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={ambientVol}
-                aria-label="Ambient sound volume"
-                onChange={(e) => setAmbientVol(Number(e.target.value))}
-                className="w-full accent-[#F3C853]"
-              />
-            </div>
-
-            <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-bold text-white flex items-center gap-1.5">
-                  <Bell className="w-3.5 h-3.5 text-[#F3C853]" />
-                  Bell
-                </p>
-                <button
-                  type="button"
-                  onClick={playTestBell}
-                  className="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white cursor-pointer"
-                >
-                  Test bell
-                </button>
-              </div>
-              <button
-                type="button"
-                onClick={() => setBellOn((v) => !v)}
-                className={`px-3 py-1 rounded-full text-[11px] font-semibold border cursor-pointer ${
-                  bellOn
-                    ? "bg-[#DCE8D5] border-[#DCE8D5] text-[#11221A]"
-                    : "bg-white/5 border-white/15 text-[#B8C7BE]"
-                }`}
-              >
-                Bell: {bellOn ? "On" : "Off"}
-              </button>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={bellVol}
-                aria-label="Bell volume"
-                onChange={(e) => setBellVol(Number(e.target.value))}
-                className="w-full accent-[#F3C853]"
-              />
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={addNote}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#13281F] text-[#FBF8F1] text-xs font-bold cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5 text-[#F3C853]" /> Add Note Card
+          </button>
         </div>
 
-        {/* Right: Interactive Sticky-Note Focus Board (exact Screenshot 130155) */}
-        <div className="lg:col-span-7 rounded-3xl bg-[#10231B] border border-white/15 overflow-hidden flex flex-col min-h-[480px]">
-          <div className="px-5 py-3.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-3 bg-[#132920]">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="text-sm font-bold text-white">Focus Board</span>
-              <button
-                type="button"
-                onClick={addNote}
-                className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[#F3C853] hover:bg-[#e5b93f] text-[#11221A] text-xs font-bold cursor-pointer"
+        <div
+          ref={canvasRef}
+          onPointerMove={(e) => {
+            if (!draggingRef.current) return;
+            const d = draggingRef.current;
+            const dx = e.clientX - d.startX;
+            const dy = e.clientY - d.startY;
+            updateNote(
+              d.id,
+              {
+                x: Math.max(8, d.origX + dx),
+                y: Math.max(8, d.origY + dy),
+              },
+              false
+            );
+          }}
+          onPointerUp={() => {
+            if (!draggingRef.current) return;
+            const id = draggingRef.current.id;
+            draggingRef.current = null;
+            const target = notes.find((n) => n.id === id);
+            if (target) persistNote(target, notes);
+          }}
+          className="relative w-full min-h-[460px] rounded-2xl bg-[#FBF8F1] border border-dashed border-[#D8D1C3] overflow-auto"
+          style={{
+            backgroundImage: "radial-gradient(#D8D1C3 1px, transparent 1px)",
+            backgroundSize: "20px 20px",
+          }}
+        >
+          {notes.map((note) => {
+            const cardBg = note.completed ? "#BBF7D0" : note.color || "#FDE68A";
+            return (
+              <div
+                key={note.id}
+                style={{
+                  left: note.x,
+                  top: note.y,
+                  width: note.width,
+                  minHeight: note.height,
+                  backgroundColor: cardBg,
+                }}
+                className={`absolute rounded-2xl border p-3.5 shadow-md flex flex-col gap-2 resize overflow-auto ${
+                  note.completed ? "border-[#2F6B4F] ring-2 ring-[#2F6B4F]/30" : "border-[#11221A]/15"
+                }`}
               >
-                <Plus className="w-3.5 h-3.5" />
-                Note
-              </button>
-              <div className="flex items-center gap-1.5 pl-1">
-                {NOTE_COLORS.map((c, idx) => (
+                {/* Top Bar: Drag Handle + Color Picker + Delete */}
+                <div className="flex items-center justify-between gap-1">
                   <button
-                    key={c.name}
                     type="button"
-                    aria-label={`Select ${c.name} sticky note color`}
-                    onClick={() => setActiveNoteColor(idx)}
-                    className={`w-5 h-5 rounded-full ${c.bg} border-2 cursor-pointer ${
-                      activeNoteColor === idx ? "border-white scale-110" : "border-transparent"
-                    }`}
-                  />
-                ))}
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setNotes([])}
-              className="px-3 py-1 rounded-full bg-white/10 hover:bg-white/15 text-[11px] font-semibold text-[#D6DFD9] cursor-pointer"
-            >
-              Clear board
-            </button>
-          </div>
-
-          <div
-            onDoubleClick={addNote}
-            className="relative flex-1 p-5 min-h-[410px]"
-            style={{
-              backgroundImage: "radial-gradient(rgba(255,255,255,0.14) 1px, transparent 1px)",
-              backgroundSize: "22px 22px",
-            }}
-          >
-            {notes.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center text-center py-20 px-4">
-                <p className="text-base font-bold text-white">
-                  Paste a formula, add a sticky note, or jot a reminder here.
-                </p>
-                <p className="text-xs text-[#9BB0A4] mt-1">
-                  Double-click anywhere or click + Note to start.
-                </p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                {notes.map((n) => (
-                  <div
-                    key={n.id}
-                    className={`${n.color} text-[#11221A] rounded-2xl p-3.5 shadow-md flex flex-col justify-between gap-2`}
+                    onPointerDown={(e) => {
+                      draggingRef.current = {
+                        id: note.id,
+                        startX: e.clientX,
+                        startY: e.clientY,
+                        origX: note.x,
+                        origY: note.y,
+                      };
+                    }}
+                    className="inline-flex items-center gap-1 text-[10px] font-bold uppercase text-[#11221A]/60 cursor-grab active:cursor-grabbing"
+                    title="Drag card"
                   >
-                    <textarea
-                      rows={3}
-                      value={n.text}
-                      aria-label="Sticky note text"
-                      onChange={(e) =>
-                        setNotes((prev) =>
-                          prev.map((item) =>
-                            item.id === n.id ? { ...item, text: e.target.value } : item
-                          )
-                        )
+                    <Move className="w-3 h-3" /> Drag
+                  </button>
+
+                  <div className="flex items-center gap-1.5 relative">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOpenPaletteId((cur) => (cur === note.id ? null : note.id))
                       }
-                      className="w-full bg-transparent text-xs font-semibold text-[#11221A] resize-none focus:outline-none leading-relaxed"
-                    />
-                    <div className="flex justify-end">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setNotes((prev) => prev.filter((item) => item.id !== n.id))
-                        }
-                        aria-label="Delete note"
-                        className="text-[#11221A]/60 hover:text-[#11221A] cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                      aria-label="Pick card color"
+                      className="p-1 rounded-full bg-white/60 hover:bg-white text-[#11221A] cursor-pointer"
+                    >
+                      <Palette className="w-3 h-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeNote(note.id)}
+                      aria-label="Delete note"
+                      className="p-1 rounded-full bg-white/60 hover:bg-white text-[#B91C1C] cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+
+                    {openPaletteId === note.id && (
+                      <div className="absolute right-0 top-7 z-20 flex items-center gap-1 bg-white rounded-full p-1.5 shadow-lg border border-[#E6E0D4]">
+                        {NOTE_COLORS.map((c) => (
+                          <button
+                            key={c.hex}
+                            type="button"
+                            onClick={() => {
+                              updateNote(note.id, { color: c.hex });
+                              setOpenPaletteId(null);
+                            }}
+                            style={{ backgroundColor: c.hex }}
+                            className="w-4 h-4 rounded-full border border-[#11221A]/20 cursor-pointer"
+                            title={c.name}
+                          />
+                        ))}
+                      </div>
+                    )}
                   </div>
-                ))}
+                </div>
+
+                {/* Title */}
+                <input
+                  type="text"
+                  value={note.title}
+                  onChange={(e) => updateNote(note.id, { title: e.target.value })}
+                  placeholder="Note Title…"
+                  className="w-full bg-transparent text-sm font-extrabold text-[#11221A] border-b border-[#11221A]/15 pb-1 outline-none"
+                />
+
+                {/* Description */}
+                <textarea
+                  rows={3}
+                  value={note.description}
+                  onChange={(e) => updateNote(note.id, { description: e.target.value })}
+                  placeholder="Description…"
+                  className="w-full flex-1 bg-transparent text-xs text-[#11221A] leading-relaxed outline-none resize-none"
+                />
+
+                {/* Linked Syllabus Topic + Mark Completed */}
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#11221A]/10">
+                  <select
+                    value={note.linked_topic}
+                    onChange={(e) => updateNote(note.id, { linked_topic: e.target.value })}
+                    className="max-w-[125px] truncate rounded-full bg-white/70 px-2 py-1 text-[10px] font-bold text-[#11221A] outline-none"
+                    aria-label="Linked syllabus topic"
+                  >
+                    <option value={activeTaskTitle}>{activeTaskTitle}</option>
+                    {concepts.map((c) => (
+                      <option key={c.id} value={c.title}>
+                        {c.title}
+                      </option>
+                    ))}
+                  </select>
+
+                  <button
+                    type="button"
+                    onClick={() => updateNote(note.id, { completed: !note.completed })}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold cursor-pointer transition-colors ${
+                      note.completed
+                        ? "bg-[#2F6B4F] text-white"
+                        : "bg-white/80 text-[#11221A] hover:bg-white"
+                    }`}
+                  >
+                    <CheckCircle2 className="w-3 h-3" />
+                    {note.completed ? "Completed" : "Mark Completed"}
+                  </button>
+                </div>
               </div>
-            )}
-          </div>
+            );
+          })}
         </div>
       </div>
     </div>

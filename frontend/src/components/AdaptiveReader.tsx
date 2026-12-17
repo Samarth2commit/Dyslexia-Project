@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Volume2,
+  Pause,
+  Play,
   Eye,
   Sparkles,
   BookOpen,
@@ -12,6 +14,9 @@ import {
   CheckCircle2,
   Youtube,
   ExternalLink,
+  Upload,
+  FileText,
+  Compass,
 } from "lucide-react";
 import {
   ConceptNode,
@@ -26,22 +31,31 @@ import {
   GlossaryMiniIcon,
 } from "@/components/ConceptDiagram";
 import { PlayableModel } from "@/components/PlayableModel";
+import { MaterialLoader } from "@/components/MaterialLoader";
 import {
   fetchGlossaryTerm,
+  ingestNotesOrPdf,
+  mapApiConceptToNode,
   mapApiGlossaryTerm,
   postTTS,
 } from "@/lib/api";
 
 interface AdaptiveReaderProps {
   concept: ConceptNode;
+  studentId?: string;
   glossaryTerms: GlossaryTerm[];
   preferences: ReaderPreferences;
+  studyContext?: {
+    previousTopic?: string;
+    whyItMatters?: string;
+  };
   onUpdatePreferences: (prefs: Partial<ReaderPreferences>) => void;
   onLogSignal: (
     signal: "word_lookup" | "audio_play" | "visual_dwell",
     word?: string
   ) => void;
   onProceedToBridge: () => void;
+  onLoadIngestedConcept?: (concept: ConceptNode) => void;
 }
 
 const TINT_STYLES: Record<
@@ -106,20 +120,54 @@ const FONT_CLASSES: Record<ReaderFont, { label: string; className: string }> = {
 
 export function AdaptiveReader({
   concept,
+  studentId = "demo-visual",
   glossaryTerms,
   preferences,
+  studyContext,
   onUpdatePreferences,
   onLogSignal,
   onProceedToBridge,
+  onLoadIngestedConcept,
 }: AdaptiveReaderProps) {
   const [activeTerm, setActiveTerm] = useState<GlossaryTerm | null>(null);
   const [activeCardIndex, setActiveCardIndex] = useState<number>(0);
   const [showTypographyBar, setShowTypographyBar] = useState<boolean>(true);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const [showNotesModal, setShowNotesModal] = useState<boolean>(false);
+  const [notesTitle, setNotesTitle] = useState<string>("");
+  const [notesText, setNotesText] = useState<string>("");
+  const [notesFile, setNotesFile] = useState<File | null>(null);
+  const [isIngesting, setIsIngesting] = useState<boolean>(false);
+  const [ingestError, setIngestError] = useState<string>("");
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const modelSectionRef = useRef<HTMLDivElement | null>(null);
 
   const tint = TINT_STYLES[preferences.tint];
   const fontClass = FONT_CLASSES[preferences.font].className;
+
+  const stopAllAudio = () => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+      audioRef.current = null;
+    }
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    setSpeakingId(null);
+  };
+
+  useEffect(() => {
+    return () => {
+      stopAllAudio();
+    };
+  }, []);
+
+  useEffect(() => {
+    stopAllAudio();
+    setActiveTerm(null);
+    setActiveCardIndex(0);
+  }, [concept.id]);
 
   const speakWithBrowserFallback = (text: string, id: string) => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
@@ -141,14 +189,12 @@ export function AdaptiveReader({
     directAudioUrl?: string,
     word?: string
   ) => {
+    if (speakingId === id) {
+      stopAllAudio();
+      return;
+    }
+    stopAllAudio();
     onLogSignal("audio_play", word);
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current = null;
-    }
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-    }
 
     setSpeakingId(id);
     let url = directAudioUrl || "";
@@ -166,7 +212,10 @@ export function AdaptiveReader({
       try {
         const audio = new Audio(url);
         audioRef.current = audio;
-        audio.onended = () => setSpeakingId(null);
+        audio.onended = () => {
+          audioRef.current = null;
+          setSpeakingId(null);
+        };
         audio.onerror = () => speakWithBrowserFallback(text, id);
         await audio.play();
         return;
@@ -176,6 +225,35 @@ export function AdaptiveReader({
     }
 
     speakWithBrowserFallback(text, id);
+  };
+
+  const handleIngestNotes = async () => {
+    if (!notesText.trim() && !notesFile) {
+      setIngestError("Please paste some notes or choose a PDF file.");
+      return;
+    }
+    setIsIngesting(true);
+    setIngestError("");
+    try {
+      const apiConcept = await ingestNotesOrPdf({
+        studentId,
+        title: notesTitle.trim() || "My Study Notes",
+        notesText,
+        file: notesFile,
+      });
+      const node = mapApiConceptToNode(apiConcept, 0);
+      onLoadIngestedConcept?.(node);
+      setShowNotesModal(false);
+      setNotesTitle("");
+      setNotesText("");
+      setNotesFile(null);
+    } catch (e) {
+      setIngestError(
+        e instanceof Error ? e.message : "Could not process notes right now."
+      );
+    } finally {
+      setIsIngesting(false);
+    }
   };
 
   const handleWordInspect = async (word: string) => {
@@ -249,7 +327,17 @@ export function AdaptiveReader({
           </h2>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {onLoadIngestedConcept && (
+            <button
+              type="button"
+              onClick={() => setShowNotesModal((v) => !v)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#DCE8D5] hover:bg-[#cde0c3] text-[#11221A] text-xs font-bold transition-colors cursor-pointer"
+            >
+              <Upload className="w-3.5 h-3.5 text-[#2F6B4F]" />
+              PDF / Notes Mode
+            </button>
+          )}
           <button
             type="button"
             onClick={() =>
@@ -265,8 +353,12 @@ export function AdaptiveReader({
                 : "bg-white border-[#E6E0D4] text-[#11221A] hover:bg-[#F4EFE4]"
             }`}
           >
-            <Volume2 className="w-3.5 h-3.5 text-[#2F6B4F]" />
-            {speakingId === "concept-summary" ? "Playing Summary..." : "Listen to Summary"}
+            {speakingId === "concept-summary" ? (
+              <Pause className="w-3.5 h-3.5 text-[#F3C853]" />
+            ) : (
+              <Volume2 className="w-3.5 h-3.5 text-[#2F6B4F]" />
+            )}
+            {speakingId === "concept-summary" ? "Pause Summary" : "Listen to Summary"}
           </button>
 
           <button
@@ -424,12 +516,104 @@ export function AdaptiveReader({
         />
       )}
 
+      {/* Storytelling Study Context Header */}
+      <div className="rounded-3xl bg-[#F4EFE4] border border-[#E6E0D4] px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-start gap-3">
+          <Compass className="w-5 h-5 text-[#2F6B4F] shrink-0 mt-0.5" />
+          <div className="text-xs text-[#11221A] space-y-0.5">
+            {studyContext?.previousTopic && (
+              <p className="text-[#5A6B61]">
+                <strong>Previously:</strong> {studyContext.previousTopic}
+              </p>
+            )}
+            <p>
+              <strong>Today&apos;s Story:</strong> {concept.title} — {concept.plainSummary}
+            </p>
+            {studyContext?.whyItMatters && (
+              <p className="text-[#2F6B4F] font-medium">
+                <strong>Why it matters:</strong> {studyContext.whyItMatters}
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* PDF & Student Notes Ingestion Panel */}
+      {showNotesModal && (
+        <div className="rounded-3xl bg-white border border-[#2F6B4F]/40 p-5 space-y-4 shadow-md">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <FileText className="w-4 h-4 text-[#2F6B4F]" />
+              <h3 className="text-sm font-bold text-[#11221A]">
+                Turn Your PDF or Study Notes into a Dyslexia-Friendly Lesson
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowNotesModal(false)}
+              className="text-[#5A6B61] hover:text-[#11221A] cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {isIngesting ? (
+            <MaterialLoader
+              label="Converting your notes into calm chunks & glossary cards…"
+              sublabel="Extracting key terms, generating edge-tts audio, and building visual steps"
+              compact
+            />
+          ) : (
+            <div className="space-y-3">
+              <input
+                type="text"
+                value={notesTitle}
+                onChange={(e) => setNotesTitle(e.target.value)}
+                placeholder="Lesson title (e.g., Chapter 4: Refraction Notes)"
+                className="w-full rounded-2xl bg-[#FBF8F1] border border-[#E6E0D4] px-4 py-2 text-sm"
+              />
+              <textarea
+                rows={4}
+                value={notesText}
+                onChange={(e) => setNotesText(e.target.value)}
+                placeholder="Paste your class notes, textbook paragraph, or summary here…"
+                className="w-full rounded-2xl bg-[#FBF8F1] border border-[#E6E0D4] px-4 py-2.5 text-sm"
+              />
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <label className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#F4EFE4] border border-[#E6E0D4] text-xs font-semibold text-[#11221A] cursor-pointer hover:border-[#2F6B4F]">
+                  <Upload className="w-3.5 h-3.5 text-[#2F6B4F]" />
+                  <span>{notesFile ? notesFile.name : "Or Upload PDF / TXT"}</span>
+                  <input
+                    type="file"
+                    accept=".pdf,.txt"
+                    className="hidden"
+                    onChange={(e) => setNotesFile(e.target.files?.[0] || null)}
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={handleIngestNotes}
+                  className="px-5 py-2.5 rounded-full bg-[#13281F] hover:bg-[#1B362A] text-[#FBF8F1] text-xs font-bold cursor-pointer"
+                >
+                  Convert into Adaptive Lesson →
+                </button>
+              </div>
+              {ingestError && (
+                <p className="text-xs text-[#C2410C]">{ingestError}</p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Interactive Playable Model */}
-      <PlayableModel
-        conceptTitle={concept.title}
-        conceptId={concept.id}
-        animationSteps={concept.animationSteps}
-      />
+      <div ref={modelSectionRef}>
+        <PlayableModel
+          conceptTitle={concept.title}
+          conceptId={concept.id}
+          animationSteps={concept.animationSteps}
+        />
+      </div>
 
       {/* Focus Card Reader Control Strip */}
       {preferences.readingRuler && concept.microCards.length > 0 && (
@@ -534,11 +718,12 @@ export function AdaptiveReader({
                 </div>
 
                 <p
-                  className={`${tint.textMain}`}
+                  className={`reader-prose ${tint.textMain}`}
                   style={{
                     fontSize: `${preferences.fontSize}px`,
                     lineHeight: preferences.lineHeight,
                     letterSpacing: `${preferences.letterSpacing}em`,
+                    wordSpacing: `${Math.max(0.08, preferences.letterSpacing * 2.5)}em`,
                   }}
                 >
                   {renderTextWithTrickyWords(card.plainMeaning, card.trickyWords)}
@@ -634,7 +819,10 @@ export function AdaptiveReader({
               {activeTerm && (
                 <button
                   type="button"
-                  onClick={() => setActiveTerm(null)}
+                  onClick={() => {
+                    stopAllAudio();
+                    setActiveTerm(null);
+                  }}
                   className="text-[#5A6B61] hover:text-[#11221A] cursor-pointer"
                   aria-label="Close word pop-out"
                 >
@@ -657,6 +845,16 @@ export function AdaptiveReader({
                   </div>
                 </div>
 
+                {activeTerm.visualUrl && !activeTerm.visualUrl.includes("placehold.co") && (
+                  <div className="rounded-2xl overflow-hidden border border-[#E6E0D4] bg-[#FBF8F1]">
+                    <img
+                      src={activeTerm.visualUrl}
+                      alt={activeTerm.word}
+                      className="w-full h-32 object-contain p-2"
+                    />
+                  </div>
+                )}
+
                 <div className="rounded-2xl bg-[#FBF8F1] border border-[#E6E0D4] p-3.5">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5A6B61] mb-1">
                     Plain Meaning
@@ -675,6 +873,7 @@ export function AdaptiveReader({
                   </p>
                 </div>
 
+                {/* Single Play/Pause Toggle Button */}
                 <button
                   type="button"
                   onClick={() =>
@@ -687,9 +886,46 @@ export function AdaptiveReader({
                   }
                   className="w-full py-2.5 px-4 rounded-full bg-[#13281F] hover:bg-[#1B362A] text-xs font-semibold text-[#FBF8F1] flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
-                  <Volume2 className="w-4 h-4 text-[#F3C853]" />
-                  Hear Pronunciation &amp; Meaning
+                  {speakingId === activeTerm.id ? (
+                    <>
+                      <Pause className="w-4 h-4 text-[#F3C853]" />
+                      Pause Audio
+                    </>
+                  ) : (
+                    <>
+                      <Play className="w-4 h-4 text-[#F3C853]" />
+                      Play Pronunciation &amp; Meaning
+                    </>
+                  )}
                 </button>
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <a
+                    href={
+                      activeTerm.learnMoreUrl ||
+                      `https://en.wikipedia.org/wiki/Special:Search?search=${encodeURIComponent(activeTerm.word)}`
+                    }
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full bg-[#FBF8F1] border border-[#E6E0D4] text-xs font-semibold text-[#11221A] hover:border-[#2F6B4F]"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5 text-[#2F6B4F]" />
+                    Learn More
+                  </a>
+                  {(activeTerm.interactiveModelId ||
+                    /packet|photo|electric|refract|osmosis|dns|tcp/i.test(concept.title)) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        modelSectionRef.current?.scrollIntoView({ behavior: "smooth" });
+                      }}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full bg-[#F3C853]/30 border border-[#D99B26]/50 text-xs font-bold text-[#11221A] cursor-pointer"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-[#D99B26]" />
+                      Interactive Model
+                    </button>
+                  )}
+                </div>
               </div>
             ) : (
               <div className="text-center py-8 px-3">

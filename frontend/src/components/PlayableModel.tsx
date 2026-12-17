@@ -32,6 +32,12 @@ export function PlayableModel({
   if (lower.includes("osmosis")) {
     return <OsmosisPlayableModel />;
   }
+  if (lower.includes("electric") || lower.includes("current") || lower.includes("circuit")) {
+    return <ElectricCurrentPlayableModel />;
+  }
+  if (lower.includes("refract") || lower.includes("light") || lower.includes("lens")) {
+    return <RefractionPlayableModel />;
+  }
   return <GenericInteractiveModel title={conceptTitle} steps={animationSteps} />;
 }
 
@@ -321,14 +327,21 @@ function PhotosynthesisPlayableModel() {
 function PacketSwitchingPlayableModel() {
   const [step, setStep] = useState<number>(0);
   const [congested, setCongested] = useState<boolean>(false);
+  const [autoPlay, setAutoPlay] = useState<boolean>(true);
+
+  React.useEffect(() => {
+    if (!autoPlay) return;
+    const id = window.setInterval(() => setStep((s) => (s + 1) % 4), 2200);
+    return () => window.clearInterval(id);
+  }, [autoPlay]);
 
   const stages = [
-    "Ready: Your message 'HELLO' is whole.",
-    "Split: Broken into 3 small packets (P1, P2, P3).",
+    "Step 1 · Sender: Your laptop prepares the message 'HELLO' before splitting.",
+    "Step 2 · Split into Packets: 'HELLO' is divided into numbered packets [P1], [P2], [P3].",
     congested
-      ? "Rerouted: P2 took the calm backup path around traffic!"
-      : "In Transit: Packets travel independently across routers.",
-    "Reassembled: All 3 packets arrived and rebuilt 'HELLO'!",
+      ? "Step 3 · Smart Router Rerouting: Router A sees traffic on the main road and sends [P2] via Router B!"
+      : "Step 3 · Router Hopping: Routers read each packet's destination and forward them along open links.",
+    "Step 4 · Receiver Reassembly: The receiver checks packet numbers 1-2-3 and rebuilds 'HELLO'!",
   ];
 
   return (
@@ -336,13 +349,25 @@ function PacketSwitchingPlayableModel() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#2F6B4F]">
-            Interactive Playable Model · Packet Router
+            Interactive Simulation · Sender → Routers → Receiver
           </span>
           <h3 className="text-base font-bold text-[#11221A]">
-            Send &amp; Reroute Packets Yourself
+            Watch Packets Travel &amp; Reroute Live
           </h3>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setAutoPlay((v) => !v)}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer ${
+              autoPlay
+                ? "bg-[#13281F] border-[#13281F] text-[#F3C853]"
+                : "bg-[#FBF8F1] border-[#E6E0D4] text-[#11221A]"
+            }`}
+          >
+            <Play className="w-3 h-3" />
+            {autoPlay ? "Auto-Playing" : "Paused"}
+          </button>
           <button
             type="button"
             onClick={() => setCongested((v) => !v)}
@@ -356,40 +381,91 @@ function PacketSwitchingPlayableModel() {
           </button>
           <button
             type="button"
-            onClick={() => setStep((s) => (s + 1) % 4)}
-            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#13281F] text-[#FBF8F1] text-xs font-bold cursor-pointer"
+            onClick={() => {
+              setAutoPlay(false);
+              setStep((s) => (s + 1) % 4);
+            }}
+            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#2F6B4F] text-white text-xs font-bold cursor-pointer"
           >
-            <Play className="w-3 h-3 text-[#F3C853]" />
             {step === 3 ? "Restart" : "Next Step"}
           </button>
         </div>
       </div>
 
-      <div className="rounded-2xl bg-[#FBF8F1] border border-[#E6E0D4] p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="px-3.5 py-2 rounded-xl bg-white border border-[#E6E0D4] text-xs font-bold text-[#11221A]">
-          Sender
-        </div>
-        <div className="flex items-center gap-2">
-          {["P1", "P2", "P3"].map((p, idx) => (
-            <span
-              key={p}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
-                step === 0
-                  ? "bg-[#F4EFE4] border-[#E6E0D4] text-[#5A6B61]"
-                  : step === 2 && congested && idx === 1
-                  ? "bg-[#F3C853] border-[#D99B26] text-[#11221A] -translate-y-1.5"
-                  : "bg-[#13281F] border-[#13281F] text-[#F3C853]"
-              }`}
-            >
-              {p}
-            </span>
-          ))}
-        </div>
-        <div className="px-3.5 py-2 rounded-xl bg-[#DCE8D5] border border-[#B8CFA9] text-xs font-bold text-[#11221A]">
-          Receiver {step === 3 ? "✓ HELLO" : ""}
-        </div>
+      <div className="rounded-2xl bg-[#FBF8F1] border border-[#E6E0D4] p-4">
+        <svg viewBox="0 0 420 155" className="w-full h-44">
+          {/* Network Paths */}
+          <line x1="78" y1="78" x2="185" y2="45" stroke={congested ? "#D97757" : "#2F6B4F"} strokeWidth="2.5" strokeDasharray={congested ? "5 4" : "none"} />
+          <line x1="185" y1="45" x2="342" y2="78" stroke={congested ? "#D97757" : "#2F6B4F"} strokeWidth="2.5" strokeDasharray={congested ? "5 4" : "none"} />
+          <line x1="78" y1="78" x2="185" y2="115" stroke="#2F6B4F" strokeWidth="2.5" />
+          <line x1="185" y1="115" x2="342" y2="78" stroke="#2F6B4F" strokeWidth="2.5" />
+
+          {/* Sender Icon (Laptop) */}
+          <g>
+            <rect x="20" y="54" width="56" height="36" rx="6" fill={step === 0 ? "#13281F" : "#FFFFFF"} stroke="#13281F" strokeWidth="2" />
+            <rect x="14" y="90" width="68" height="7" rx="3" fill="#13281F" />
+            <text x="48" y="76" textAnchor="middle" fill={step === 0 ? "#F3C853" : "#11221A"} fontSize="10" fontWeight="800">
+              Sender
+            </text>
+          </g>
+
+          {/* Router A (Top) */}
+          <g>
+            <circle cx="195" cy="45" r="22" fill={congested ? "#FEE2E2" : "#DCE8D5"} stroke={congested ? "#D97757" : "#2F6B4F"} strokeWidth="2" />
+            <text x="195" y="42" textAnchor="middle" fill="#11221A" fontSize="9" fontWeight="800">
+              Router A
+            </text>
+            <text x="195" y="54" textAnchor="middle" fill={congested ? "#C2410C" : "#2F6B4F"} fontSize="8" fontWeight="700">
+              {congested ? "Busy!" : "Clear"}
+            </text>
+          </g>
+
+          {/* Router B (Bottom Backup) */}
+          <g>
+            <circle cx="195" cy="115" r="22" fill="#DCE8D5" stroke="#2F6B4F" strokeWidth="2" />
+            <text x="195" y="112" textAnchor="middle" fill="#11221A" fontSize="9" fontWeight="800">
+              Router B
+            </text>
+            <text x="195" y="124" textAnchor="middle" fill="#2F6B4F" fontSize="8" fontWeight="700">
+              Open
+            </text>
+          </g>
+
+          {/* Receiver Icon (Server) */}
+          <g>
+            <rect x="342" y="50" width="58" height="54" rx="8" fill={step === 3 ? "#13281F" : "#FFFFFF"} stroke="#13281F" strokeWidth="2" />
+            <text x="371" y="75" textAnchor="middle" fill={step === 3 ? "#F3C853" : "#11221A"} fontSize="10" fontWeight="800">
+              Receiver
+            </text>
+            <text x="371" y="90" textAnchor="middle" fill={step === 3 ? "#DCE8D5" : "#5A6B61"} fontSize="8.5" fontWeight="700">
+              {step === 3 ? "HELLO ✓" : "Waiting"}
+            </text>
+          </g>
+
+          {/* Animated Packets */}
+          {step === 1 && (
+            <>
+              <rect x="92" y="64" width="26" height="18" rx="5" fill="#F3C853" stroke="#13281F" strokeWidth="1.5" />
+              <text x="105" y="76" textAnchor="middle" fontSize="9" fontWeight="800" fill="#11221A">P1</text>
+              <rect x="122" y="64" width="26" height="18" rx="5" fill="#F3C853" stroke="#13281F" strokeWidth="1.5" />
+              <text x="135" y="76" textAnchor="middle" fontSize="9" fontWeight="800" fill="#11221A">P2</text>
+            </>
+          )}
+          {step === 2 && (
+            <>
+              <rect x="242" y={congested ? 98 : 42} width="28" height="18" rx="5" fill="#F3C853" stroke="#13281F" strokeWidth="1.5" />
+              <text x="256" y={congested ? 110 : 54} textAnchor="middle" fontSize="9" fontWeight="800" fill="#11221A">P2</text>
+              <rect x="268" y="88" width="28" height="18" rx="5" fill="#DCE8D5" stroke="#2F6B4F" strokeWidth="1.5" />
+              <text x="282" y="100" textAnchor="middle" fontSize="9" fontWeight="800" fill="#11221A">P1</text>
+            </>
+          )}
+        </svg>
       </div>
-      <p className="text-xs font-medium text-[#2F6B4F]">{stages[step]}</p>
+
+      <div className="rounded-2xl bg-[#13281F] text-[#FBF8F1] px-4 py-3 text-xs font-medium flex items-center gap-2">
+        <Sparkles className="w-4 h-4 text-[#F3C853] shrink-0" />
+        <span>{stages[step]}</span>
+      </div>
     </div>
   );
 }
@@ -587,6 +663,96 @@ function GenericInteractiveModel({
             className="flex-1 accent-[#2F6B4F]"
           />
         </div>
+      </div>
+    </div>
+  );
+}
+
+function ElectricCurrentPlayableModel() {
+  const [voltage, setVoltage] = useState<number>(6);
+  const [resistance, setResistance] = useState<number>(3);
+  const current = (voltage / Math.max(1, resistance)).toFixed(1);
+
+  return (
+    <div className="rounded-3xl bg-white border border-[#E6E0D4] p-5 space-y-4 shadow-[0_2px_12px_rgba(17,34,26,0.03)]">
+      <div>
+        <span className="text-[11px] font-bold uppercase tracking-wider text-[#2F6B4F]">
+          Interactive Simulation · Ohm&apos;s Law &amp; Electric Current
+        </span>
+        <h3 className="text-base font-bold text-[#11221A]">
+          Adjust Voltage &amp; Resistance to Watch Bulb Brightness
+        </h3>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+        <div className="rounded-2xl bg-[#FBF8F1] border border-[#E6E0D4] p-4 flex items-center justify-around">
+          <div className="text-center">
+            <div className="w-14 h-16 rounded-xl bg-[#13281F] text-[#F3C853] flex items-center justify-center font-extrabold text-sm mx-auto">
+              {voltage}V
+            </div>
+            <p className="text-[11px] text-[#5A6B61] mt-1">Battery Push</p>
+          </div>
+          <div className="text-center">
+            <div
+              className="w-14 h-14 rounded-full mx-auto border-2 border-[#D99B26] transition-all"
+              style={{
+                backgroundColor: `rgba(243, 200, 83, ${Math.min(1, Number(current) / 4)})`,
+                boxShadow: `0 0 ${Math.min(28, Number(current) * 6)}px rgba(243, 200, 83, 0.8)`,
+              }}
+            />
+            <p className="text-[11px] font-bold text-[#11221A] mt-1">
+              Current = {current} A
+            </p>
+          </div>
+        </div>
+        <div className="space-y-3">
+          <div>
+            <div className="flex justify-between text-xs font-semibold">
+              <span>Voltage (V)</span>
+              <span>{voltage} V</span>
+            </div>
+            <input type="range" min={1} max={12} value={voltage} onChange={(e) => setVoltage(Number(e.target.value))} className="w-full accent-[#2F6B4F]" />
+          </div>
+          <div>
+            <div className="flex justify-between text-xs font-semibold">
+              <span>Resistance (Ω)</span>
+              <span>{resistance} Ω</span>
+            </div>
+            <input type="range" min={1} max={10} value={resistance} onChange={(e) => setResistance(Number(e.target.value))} className="w-full accent-[#D97757]" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function RefractionPlayableModel() {
+  const [angle, setAngle] = useState<number>(40);
+  const refracted = Math.round(angle * 0.68);
+
+  return (
+    <div className="rounded-3xl bg-white border border-[#E6E0D4] p-5 space-y-4 shadow-[0_2px_12px_rgba(17,34,26,0.03)]">
+      <div>
+        <span className="text-[11px] font-bold uppercase tracking-wider text-[#2F6B4F]">
+          Interactive Simulation · Refraction of Light
+        </span>
+        <h3 className="text-base font-bold text-[#11221A]">
+          Tilt the Light Ray Entering Water
+        </h3>
+      </div>
+      <div className="rounded-2xl bg-[#FBF8F1] border border-[#E6E0D4] p-4">
+        <svg viewBox="0 0 360 140" className="w-full h-36">
+          <rect x="0" y="70" width="360" height="70" fill="#DBEAFE" opacity="0.7" />
+          <line x1="180" y1="8" x2="180" y2="132" stroke="#5A6B61" strokeDasharray="4 4" strokeWidth="1.5" />
+          <line x1={180 - angle * 1.4} y1="12" x2="180" y2="70" stroke="#D99B26" strokeWidth="3.5" />
+          <line x1="180" y1="70" x2={180 + refracted * 1.4} y2="130" stroke="#D97757" strokeWidth="3.5" />
+          <text x="16" y="24" fontSize="10" fontWeight="700" fill="#11221A">Air (Fast)</text>
+          <text x="16" y="124" fontSize="10" fontWeight="700" fill="#1D4ED8">Water (Slower → bends toward normal)</text>
+        </svg>
+      </div>
+      <div className="flex items-center gap-3">
+        <span className="text-xs font-semibold text-[#11221A]">Incident Angle: {angle}°</span>
+        <input type="range" min={10} max={70} value={angle} onChange={(e) => setAngle(Number(e.target.value))} className="flex-1 accent-[#2F6B4F]" />
+        <span className="text-xs font-bold text-[#2F6B4F]">Refracted: {refracted}°</span>
       </div>
     </div>
   );

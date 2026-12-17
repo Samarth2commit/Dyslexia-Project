@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ShieldCheck,
   HeartHandshake,
@@ -12,13 +12,16 @@ import {
   Zap,
   Flame,
 } from "lucide-react";
-import { GrowthMilestone, Student } from "@/types/udl";
+import { GrowthMilestone, Student, WellbeingResponse } from "@/types/udl";
+import { postWellbeing } from "@/lib/api";
 
 interface PrivateGrowthMirrorProps {
   student: Student;
   milestones: GrowthMilestone[];
+  currentMood?: "rough" | "low" | "okay" | "good" | "great";
   onUseGraceDay: () => void;
   onConfidenceBoost?: (note: string) => void;
+  onWellbeingAdapted?: (res: WellbeingResponse) => void;
 }
 
 const BADGE_STYLE: Record<
@@ -50,14 +53,65 @@ const BADGE_STYLE: Record<
 export function PrivateGrowthMirror({
   student,
   milestones,
+  currentMood = "good",
   onUseGraceDay,
   onConfidenceBoost,
+  onWellbeingAdapted,
 }: PrivateGrowthMirrorProps) {
-  const [energy, setEnergy] = useState<"rough" | "low" | "okay" | "good" | "great">("good");
+  const [energy, setEnergy] = useState<"rough" | "low" | "okay" | "good" | "great">(currentMood);
   const [streakProtected, setStreakProtected] = useState<boolean>(true);
   const [boostClaimed, setBoostClaimed] = useState<boolean>(false);
   const [breathingActive, setBreathingActive] = useState<boolean>(false);
+  const [breathTick, setBreathTick] = useState<number>(0);
   const [kindChecks, setKindChecks] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    setEnergy(currentMood);
+  }, [currentMood]);
+
+  // Smooth 4s In -> 4s Hold -> 4s Out breathing timer
+  useEffect(() => {
+    if (!breathingActive) {
+      setBreathTick(0);
+      return;
+    }
+    const id = window.setInterval(() => {
+      setBreathTick((t) => (t + 1) % 12);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [breathingActive]);
+
+  const breathPhase =
+    breathTick < 4
+      ? { label: `Breathe In — ${4 - breathTick}s`, scale: "scale-125" }
+      : breathTick < 8
+      ? { label: `Hold — ${8 - breathTick}s`, scale: "scale-125" }
+      : { label: `Breathe Out — ${12 - breathTick}s`, scale: "scale-90" };
+
+  const handleMoodSelect = async (opt: "rough" | "low" | "okay" | "good" | "great") => {
+    setEnergy(opt);
+    const levelMap = { rough: 1, low: 2, okay: 3, good: 4, great: 5 };
+    try {
+      const res = await postWellbeing(student.id, {
+        mood: opt,
+        energy_level: levelMap[opt],
+      });
+      onWellbeingAdapted?.(res);
+    } catch {
+      onWellbeingAdapted?.({
+        ok: true,
+        mood: opt,
+        energy_level: levelMap[opt],
+        adaptation_applied:
+          opt === "rough" || opt === "low"
+            ? "Gentle mode active: shorter chunks and calmer spacing applied."
+            : "Balanced pace active.",
+        suggest_breathing: opt === "rough" || opt === "low",
+        shorter_chunks: opt === "rough" || opt === "low",
+        calmer_spacing: opt === "rough" || opt === "low" || opt === "okay",
+      });
+    }
+  };
 
   const energyAdvice =
     energy === "rough" || energy === "low"
@@ -101,7 +155,7 @@ export function PrivateGrowthMirror({
               <button
                 key={opt.id}
                 type="button"
-                onClick={() => setEnergy(opt.id)}
+                onClick={() => handleMoodSelect(opt.id)}
                 className={`px-3.5 py-2 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
                   energy === opt.id
                     ? "bg-[#13281F] border-[#13281F] text-[#F3C853]"
@@ -231,28 +285,30 @@ export function PrivateGrowthMirror({
           </div>
         </div>
 
-        <div className="lg:col-span-5 rounded-3xl bg-gradient-to-br from-[#13281F] to-[#1B362A] text-[#FBF8F1] p-6 flex flex-col items-center justify-center text-center space-y-3">
+        <div className="lg:col-span-5 rounded-3xl bg-gradient-to-br from-[#13281F] to-[#1B362A] text-[#FBF8F1] p-6 flex flex-col items-center justify-center text-center space-y-4">
           <p className="text-[10px] font-bold uppercase tracking-widest text-[#9BB0A4]">
-            A ONE-MINUTE RESET
+            4-4-4 CALM BREATHING RESET
           </p>
-          <div
-            className={`w-24 h-24 rounded-full bg-gradient-to-br from-[#A7D7C5]/80 to-[#4A8B68]/60 border border-white/25 flex items-center justify-center transition-transform duration-1000 ${
-              breathingActive ? "scale-110 animate-calm-pulse" : "scale-100"
-            }`}
-          >
-            <span className="text-xs font-bold text-white">
-              {breathingActive ? "Breathe" : "20s"}
-            </span>
+          <div className="relative w-32 h-32 flex items-center justify-center">
+            <div
+              className={`w-24 h-24 rounded-full bg-gradient-to-br from-[#A7D7C5]/90 to-[#2F6B4F]/80 border-2 border-[#F3C853]/50 flex items-center justify-center transition-transform duration-1000 ease-in-out ${
+                breathingActive ? breathPhase.scale : "scale-100"
+              }`}
+            >
+              <span className="text-xs font-extrabold text-white px-2 text-center">
+                {breathingActive ? breathPhase.label : "Ready (12s)"}
+              </span>
+            </div>
           </div>
           <p className="text-xs text-[#D6DFD9]">
-            Around 20 seconds. No special technique needed.
+            Breathe In 4s · Hold 4s · Breathe Out 4s
           </p>
           <button
             type="button"
             onClick={() => setBreathingActive((v) => !v)}
             className="px-5 py-2 rounded-full bg-[#F3C853] hover:bg-[#e5b93f] text-[#11221A] text-xs font-bold cursor-pointer"
           >
-            {breathingActive ? "Pause Reset" : "Begin"}
+            {breathingActive ? "Pause Breathing" : "Begin 4-4-4 Breathing"}
           </button>
         </div>
       </div>

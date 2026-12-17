@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Mic,
   MicOff,
@@ -12,13 +12,22 @@ import {
   Lightbulb,
   Copy,
   Check,
+  AlertTriangle,
+  BookOpen,
+  Eye,
+  Headphones,
+  FileText,
 } from "lucide-react";
 import { ConceptNode, ExamPracticeAttempt } from "@/types/udl";
 import { postExamEvaluate } from "@/lib/api";
+import { MaterialLoader } from "@/components/MaterialLoader";
 
 interface ExamExpressionBridgeProps {
   concept: ConceptNode;
+  learnedConcepts?: ConceptNode[];
   studentId?: string;
+  onSelectConcept?: (conceptId: string) => void;
+  onOpenPrerequisite?: (conceptId: string) => void;
   onCompleteAttempt: (attempt: ExamPracticeAttempt) => void;
 }
 
@@ -26,11 +35,17 @@ type BridgeMode = "voice" | "blocks" | "viva";
 
 export function ExamExpressionBridge({
   concept,
+  learnedConcepts = [],
   studentId = "demo-visual",
+  onSelectConcept,
+  onOpenPrerequisite,
   onCompleteAttempt,
 }: ExamExpressionBridgeProps) {
   const [mode, setMode] = useState<BridgeMode>("voice");
+  const [modality, setModality] = useState<"visual" | "audio" | "text">("text");
   const [brainDump, setBrainDump] = useState<string>("");
+  const [interimText, setInterimText] = useState<string>("");
+  const [voiceLang, setVoiceLang] = useState<"en-IN" | "en-US">("en-IN");
   const [isListening, setIsListening] = useState<boolean>(false);
   const [isEvaluating, setIsEvaluating] = useState<boolean>(false);
   const [selectedBlockIds, setSelectedBlockIds] = useState<string[]>([]);
@@ -39,42 +54,97 @@ export function ExamExpressionBridge({
   const [result, setResult] = useState<ExamPracticeAttempt | null>(null);
   const [copiedAnswer, setCopiedAnswer] = useState<boolean>(false);
 
-  const startVoiceCapture = () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const recognitionRef = useRef<any>(null);
+
+  useEffect(() => {
+    setResult(null);
+    setSelectedBlockIds([]);
+    setBrainDump("");
+    setInterimText("");
+    setVivaAnswer("");
+  }, [concept.id]);
+
+  useEffect(() => {
+    return () => {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // ignore
+      }
+    };
+  }, []);
+
+  const stopVoiceCapture = () => {
+    try {
+      recognitionRef.current?.stop();
+    } catch {
+      // ignore
+    }
+    setIsListening(false);
+    setInterimText("");
+  };
+
+  const toggleVoiceCapture = () => {
+    if (isListening) {
+      stopVoiceCapture();
+      return;
+    }
     if (typeof window === "undefined") return;
-    const SpeechRec =
-      (
-        window as unknown as {
-          SpeechRecognition?: new () => unknown;
-          webkitSpeechRecognition?: new () => unknown;
-        }
-      ).SpeechRecognition ||
-      (window as unknown as { webkitSpeechRecognition?: new () => unknown })
-        .webkitSpeechRecognition;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const w = window as any;
+    const SpeechRec = w.SpeechRecognition || w.webkitSpeechRecognition;
 
     if (!SpeechRec) {
       setBrainDump(
-        `Basically in ${concept.title.toLowerCase()}, ${concept.plainSummary} It reminds me of: ${concept.analogySummary}`
+        `In ${concept.title}, ${concept.plainSummary}`
       );
       return;
     }
 
-    const recognition = new SpeechRec() as {
-      lang: string;
-      interimResults: boolean;
-      onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
-      onerror: () => void;
-      onend: () => void;
-      start: () => void;
-    };
-    recognition.lang = "en-US";
-    recognition.interimResults = false;
+    const recognition = new SpeechRec();
+    recognition.lang = voiceLang; // en-IN handles English + basic Hindi/Hinglish terms cleanly
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+    recognitionRef.current = recognition;
+
     setIsListening(true);
-    recognition.onresult = (event) => {
-      const transcript = event.results[0]?.[0]?.transcript ?? "";
-      setBrainDump((prev) => (prev ? `${prev} ${transcript}` : transcript));
+    setModality("audio");
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    recognition.onresult = (event: any) => {
+      let finalChunk = "";
+      let interimChunk = "";
+      // Crucial fix: iterate ONLY from event.resultIndex to prevent triple-text duplication
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const res = event.results[i];
+        const transcript = res[0]?.transcript ?? "";
+        if (res.isFinal) {
+          finalChunk += transcript + " ";
+        } else {
+          interimChunk += transcript;
+        }
+      }
+      if (finalChunk.trim()) {
+        setBrainDump((prev) => {
+          const cleanPrev = prev.trim();
+          const cleanNew = finalChunk.trim();
+          if (cleanPrev.endsWith(cleanNew)) return cleanPrev;
+          return cleanPrev ? `${cleanPrev} ${cleanNew}` : cleanNew;
+        });
+      }
+      setInterimText(interimChunk);
     };
-    recognition.onerror = () => setIsListening(false);
-    recognition.onend = () => setIsListening(false);
+
+    recognition.onerror = () => {
+      setIsListening(false);
+      setInterimText("");
+    };
+    recognition.onend = () => {
+      setIsListening(false);
+      setInterimText("");
+    };
     recognition.start();
   };
 
@@ -82,15 +152,23 @@ export function ExamExpressionBridge({
     rawText: string,
     inputMode: ExamPracticeAttempt["inputMode"]
   ) => {
+    stopVoiceCapture();
+    if (!rawText.trim() && selectedBlockIds.length === 0) return;
+
     setIsEvaluating(true);
     const orderedBlockLabels = selectedBlockIds
       .map((id) => concept.visualBlocks.find((b) => b.id === id)?.label)
       .filter((x): x is string => Boolean(x));
 
+    const effectiveModality: "visual" | "audio" | "text" =
+      inputMode === "visual-blocks" ? "visual" : modality;
+
     try {
       const apiRes = await postExamEvaluate({
         student_id: studentId,
         concept_id: concept.id,
+        concept_title: concept.title,
+        concept_summary: concept.plainSummary,
         transcript: rawText,
         ordered_blocks: orderedBlockLabels,
         input_mode:
@@ -99,6 +177,7 @@ export function ExamExpressionBridge({
             : orderedBlockLabels.length > 0
             ? "mixed"
             : "voice",
+        modality_used: effectiveModality,
       });
 
       const attempt: ExamPracticeAttempt = {
@@ -106,9 +185,13 @@ export function ExamExpressionBridge({
         studentId,
         conceptId: concept.id,
         inputMode,
+        modalityUsed: apiRes.modality_used ?? effectiveModality,
+        verdict: apiRes.verdict,
         rawTranscriptOrBlocks: rawText,
         detectedValidPoints: apiRes.what_you_got_right,
+        wrongOrMissingPoints: apiRes.what_was_wrong_or_missing,
         missingKeywords: apiRes.gentle_missing_keywords,
+        prerequisiteLinks: apiRes.prerequisite_concepts_to_relearn,
         encouragingFeedback: apiRes.encouraging_feedback,
         milestoneUnlocked: apiRes.milestone_unlocked,
         structuredExamAnswer: {
@@ -124,34 +207,68 @@ export function ExamExpressionBridge({
       setIsEvaluating(false);
       return;
     } catch {
-      // Offline fallback to local deterministic evaluator
+      // Offline fallback: honest local check
     }
 
-    const lower = rawText.toLowerCase();
-    const detected = concept.expectedKeywords.filter((kw) =>
-      lower.includes(kw.toLowerCase())
-    );
+    const lower = rawText.toLowerCase().trim();
+    const isDontKnow =
+      !lower ||
+      /^(i\s*don'?t\s*know|idk|no\s*idea|skip|pata\s*nahi)$/i.test(lower) ||
+      lower.length < 8;
+
+    const detected = isDontKnow
+      ? []
+      : concept.expectedKeywords.filter((kw) => lower.includes(kw.toLowerCase()));
     const missing = concept.expectedKeywords.filter(
       (kw) => !lower.includes(kw.toLowerCase())
     );
 
-    const blocks = concept.visualBlocks;
+    const verdict: ExamPracticeAttempt["verdict"] = isDontKnow
+      ? "Needs Review"
+      : detected.length >= 2
+      ? "Correct"
+      : detected.length === 1
+      ? "Partially Correct"
+      : "Needs Review";
+
     const attempt: ExamPracticeAttempt = {
       id: `att-${Date.now()}`,
       studentId,
       conceptId: concept.id,
       inputMode,
+      modalityUsed: effectiveModality,
+      verdict,
       rawTranscriptOrBlocks: rawText,
-      detectedValidPoints:
-        detected.length > 0
-          ? detected.map((d) => `Accurately connected "${d}"`)
-          : ["Captured the core cause-and-effect idea in plain words"],
+      detectedValidPoints: detected.map((d) => `Accurately connected "${d}"`),
+      wrongOrMissingPoints:
+        verdict === "Correct"
+          ? []
+          : [
+              isDontKnow
+                ? "No explanation was provided yet—let's review the prerequisite lesson first."
+                : `Missing core terms: ${missing.slice(0, 3).join(", ") || concept.title}`,
+            ],
       missingKeywords: missing,
+      prerequisiteLinks:
+        verdict === "Correct"
+          ? []
+          : [
+              {
+                concept_id: concept.prerequisiteIds[0] || concept.id,
+                title: concept.title,
+                reason: "Review the visual chunks and try again.",
+              },
+            ],
+      encouragingFeedback:
+        verdict === "Correct"
+          ? "Great job! Your explanation covers the core concept clearly."
+          : "Thank you for giving an honest answer. Review the highlighted gaps below and try again!",
+      milestoneUnlocked: verdict === "Correct" ? "Voice-to-Structure Builder" : "",
       structuredExamAnswer: {
-        step1Define: blocks[0]?.sentenceFragment ?? concept.plainSummary,
-        step2Mechanism: blocks[1]?.sentenceFragment ?? "",
-        step3ExampleOrLink: blocks[2]?.sentenceFragment ?? "",
-        step4Conclusion: blocks[3]?.sentenceFragment ?? "",
+        step1Define: `${concept.title}: ${concept.plainSummary}`,
+        step2Mechanism: concept.visualBlocks[1]?.sentenceFragment ?? "Core mechanism",
+        step3ExampleOrLink: concept.analogySummary,
+        step4Conclusion: `This summarizes why ${concept.title} works reliably.`,
       },
       createdAt: "Just now",
     };
@@ -161,409 +278,410 @@ export function ExamExpressionBridge({
     setIsEvaluating(false);
   };
 
-  const toggleBlock = (id: string) => {
-    setSelectedBlockIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  };
+  const topicChoices = learnedConcepts.length > 0 ? learnedConcepts : [concept];
 
-  const assembledSentence = selectedBlockIds
-    .map((id) => concept.visualBlocks.find((b) => b.id === id)?.sentenceFragment)
-    .filter(Boolean)
-    .join(" ");
+  const verdictStyle =
+    result?.verdict === "Correct"
+      ? "bg-[#DCE8D5] text-[#11221A] border-[#2F6B4F]"
+      : result?.verdict === "Partially Correct"
+      ? "bg-[#F3C853]/30 text-[#11221A] border-[#D99B26]"
+      : "bg-[#FEE2E2] text-[#7F1D1D] border-[#DC2626]/40";
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#DCE8D5] text-[#11221A] text-xs font-medium mb-2.5">
             <Sparkles className="w-3.5 h-3.5 text-[#2F6B4F]" />
-            Exam Expression Bridge
+            Mock Exam &amp; Exam Expression Bridge
           </span>
           <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#11221A]">
-            {concept.title} — Exam Bridge
+            {concept.title}
             <span className="text-[#D97757]">.</span>
           </h2>
         </div>
 
-        {/* Mode Switcher */}
-        <div className="inline-flex rounded-full bg-white border border-[#E6E0D4] p-1">
+        {/* Learned Topic Selector */}
+        {onSelectConcept && topicChoices.length > 1 && (
+          <div className="flex items-center gap-2">
+            <label className="text-xs font-semibold text-[#5A6B61]">
+              Topic:
+            </label>
+            <select
+              value={concept.id}
+              onChange={(e) => onSelectConcept(e.target.value)}
+              className="rounded-full bg-white border border-[#E6E0D4] px-3.5 py-2 text-xs font-bold text-[#11221A]"
+            >
+              {topicChoices.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.title}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+      </div>
+
+      {/* Active Topic & Evaluation Criteria Card */}
+      <div className="rounded-3xl bg-[#F4EFE4] border border-[#E6E0D4] p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="text-xs text-[#11221A] space-y-1">
+          <p className="font-bold">
+            Active Topic: {concept.title} ·{" "}
+            <span className="text-[#2F6B4F]">Criteria: Core definition + mechanism + sequence</span>
+          </p>
+          <p className="text-[#5A6B61]">
+            Honest feedback guaranteed—if something is missing or you say &ldquo;I don&apos;t know,&rdquo; we&apos;ll point you to the exact prerequisite to review.
+          </p>
+        </div>
+        <div className="flex items-center gap-1.5">
           {[
-            { id: "voice" as const, label: "Voice Brain-Dump", icon: Mic },
-            { id: "blocks" as const, label: "Visual Block Builder", icon: Blocks },
-            { id: "viva" as const, label: "Calm Viva Sim", icon: MessageSquareHeart },
-          ].map((tab) => {
-            const Icon = tab.icon;
+            { id: "visual" as const, label: "Visual", icon: Eye },
+            { id: "audio" as const, label: "Audio", icon: Headphones },
+            { id: "text" as const, label: "Text", icon: FileText },
+          ].map((m) => {
+            const Icon = m.icon;
             return (
               <button
-                key={tab.id}
+                key={m.id}
                 type="button"
-                onClick={() => {
-                  setMode(tab.id);
-                  setResult(null);
-                }}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
-                  mode === tab.id
-                    ? "bg-[#13281F] text-[#FBF8F1]"
-                    : "text-[#5A6B61] hover:text-[#11221A]"
+                onClick={() => setModality(m.id)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border cursor-pointer ${
+                  modality === m.id
+                    ? "bg-[#13281F] border-[#13281F] text-[#F3C853]"
+                    : "bg-white border-[#E6E0D4] text-[#5A6B61]"
                 }`}
               >
-                <Icon className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">{tab.label}</span>
+                <Icon className="w-3 h-3" />
+                {m.label}
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* Prompt Card */}
-      <div className="rounded-3xl bg-gradient-to-br from-[#13281F] to-[#1B362A] text-[#FBF8F1] p-5">
-        <p className="text-[11px] font-bold uppercase tracking-wider text-[#F3C853] mb-1">
-          Practice Prompt (Untimed)
-        </p>
-        <p className="text-sm sm:text-base font-medium leading-relaxed">
-          {concept.examPrompt}
-        </p>
+      {/* Mode Selector */}
+      <div className="flex flex-wrap gap-2">
+        {[
+          { id: "voice" as const, label: "Voice / Text Brain-Dump", icon: Mic },
+          { id: "blocks" as const, label: "Visual Block Sequencing", icon: Blocks },
+          { id: "viva" as const, label: "Calm Viva Practice", icon: MessageSquareHeart },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const active = mode === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setMode(tab.id)}
+              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold border transition-all cursor-pointer ${
+                active
+                  ? "bg-[#13281F] border-[#13281F] text-[#F3C853]"
+                  : "bg-white border-[#E6E0D4] text-[#5A6B61] hover:text-[#11221A]"
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              {tab.label}
+            </button>
+          );
+        })}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left: Input Workspace */}
-        <div className="lg:col-span-6 rounded-3xl bg-white border border-[#E6E0D4] p-6 space-y-4 shadow-[0_2px_12px_rgba(17,34,26,0.03)]">
-          {mode === "voice" && (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-medium text-[#5A6B61]">
-                  Speak or type messy thoughts—spelling &amp; grammar don&apos;t matter here.
-                </span>
-                <div className="flex items-center gap-3 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setBrainDump(
-                        `First, ${concept.title.toLowerCase()} starts when... Next, ... Finally, the outcome is...`
-                      )
-                    }
-                    className="text-[11px] font-semibold text-[#D97757] hover:underline cursor-pointer"
+      {isEvaluating ? (
+        <MaterialLoader
+          label="Checking your explanation honestly…"
+          sublabel="Comparing against key concepts and preparing 4-step exam structure"
+        />
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Left Input Panel */}
+          <div className="lg:col-span-6 rounded-3xl bg-white border border-[#E6E0D4] p-5 space-y-4">
+            {mode === "voice" && (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#2F6B4F]">
+                    Speak or Type in Your Own Words
+                  </p>
+                  <select
+                    value={voiceLang}
+                    onChange={(e) => setVoiceLang(e.target.value as "en-IN" | "en-US")}
+                    className="rounded-full bg-[#FBF8F1] border border-[#E6E0D4] px-3 py-1 text-[11px] font-semibold"
+                    aria-label="Voice language"
                   >
-                    AI Sentence Starter
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setBrainDump(
-                        `In ${concept.title.toLowerCase()}, ${concept.plainSummary} Key parts include ${concept.expectedKeywords.slice(0, 3).join(", ")}.`
-                      )
-                    }
-                    className="text-[11px] font-semibold text-[#2F6B4F] hover:underline cursor-pointer"
-                  >
-                    Fill Sample Thought
-                  </button>
+                    <option value="en-IN">English / Hinglish (IN)</option>
+                    <option value="en-US">English (US)</option>
+                  </select>
                 </div>
-              </div>
 
-              <textarea
-                rows={5}
-                value={brainDump}
-                onChange={(e) => setBrainDump(e.target.value)}
-                placeholder="Tap the mic and explain it like you're telling a friend..."
-                className="w-full rounded-2xl bg-[#FBF8F1] border border-[#E6E0D4] p-4 text-sm text-[#11221A] placeholder-[#8B9890] focus:outline-none focus:border-[#2F6B4F] leading-relaxed"
-              />
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={startVoiceCapture}
-                  className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
-                    isListening
-                      ? "bg-[#D97757]/15 border-[#D97757] text-[#B45309]"
-                      : "bg-[#FBF8F1] border-[#E6E0D4] text-[#11221A] hover:bg-[#F4EFE4]"
-                  }`}
-                >
-                  {isListening ? (
-                    <>
-                      <MicOff className="w-3.5 h-3.5" />
-                      Listening...
-                    </>
-                  ) : (
-                    <>
-                      <Mic className="w-3.5 h-3.5 text-[#D97757]" />
-                      Record Voice Brain-Dump
-                    </>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  disabled={!brainDump.trim() || isEvaluating}
-                  onClick={() => evaluateTextInto4Step(brainDump, "voice-brain-dump")}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#13281F] hover:bg-[#1B362A] disabled:opacity-40 text-[#FBF8F1] text-xs font-bold transition-colors cursor-pointer"
-                >
-                  {isEvaluating ? "Structuring..." : "Structure into 4-Step Answer"}
-                </button>
-              </div>
-            </>
-          )}
-
-          {mode === "blocks" && (
-            <>
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-[#5A6B61]">
-                  Tap blocks in order to assemble a crisp exam paragraph:
-                </span>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() =>
-                      setSelectedBlockIds(concept.visualBlocks.map((b) => b.id))
-                    }
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#2F6B4F] hover:underline cursor-pointer"
+                    onClick={toggleVoiceCapture}
+                    className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold cursor-pointer transition-all ${
+                      isListening
+                        ? "bg-[#D97757] text-white animate-pulse"
+                        : "bg-[#13281F] text-[#FBF8F1]"
+                    }`}
                   >
-                    <Sparkles className="w-3 h-3" />
-                    AI Suggest Order
+                    {isListening ? (
+                      <>
+                        <MicOff className="w-3.5 h-3.5" /> Stop Listening
+                      </>
+                    ) : (
+                      <>
+                        <Mic className="w-3.5 h-3.5 text-[#F3C853]" /> Start Voice Capture
+                      </>
+                    )}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedBlockIds([])}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#5A6B61] hover:text-[#11221A] cursor-pointer"
-                  >
-                    <RotateCcw className="w-3 h-3" />
-                    Reset
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {concept.visualBlocks.map((block) => {
-                  const orderIdx = selectedBlockIds.indexOf(block.id);
-                  const isPicked = orderIdx !== -1;
-                  return (
+                  {brainDump && (
                     <button
-                      key={block.id}
                       type="button"
-                      onClick={() => toggleBlock(block.id)}
-                      className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
-                        isPicked
-                          ? "bg-[#13281F] border-[#13281F] text-[#FBF8F1]"
-                          : "bg-[#FBF8F1] border-[#E6E0D4] text-[#5A6B61] hover:border-[#2F6B4F]/50"
-                      }`}
+                      onClick={() => setBrainDump("")}
+                      className="inline-flex items-center gap-1 px-3 py-2 rounded-full bg-[#FBF8F1] border border-[#E6E0D4] text-xs font-semibold text-[#5A6B61] cursor-pointer"
                     >
-                      <div className="flex items-center justify-between mb-1">
-                        <span
-                          className={`text-[10px] font-bold uppercase tracking-wider ${
-                            isPicked ? "text-[#F3C853]" : "text-[#2F6B4F]"
-                          }`}
-                        >
-                          {block.role}
-                        </span>
-                        {isPicked && (
-                          <span className="w-5 h-5 rounded-full bg-[#F3C853] text-[#11221A] text-[10px] font-bold flex items-center justify-center">
+                      <RotateCcw className="w-3 h-3" /> Clear
+                    </button>
+                  )}
+                </div>
+
+                <textarea
+                  rows={5}
+                  value={interimText ? `${brainDump} ${interimText}`.trim() : brainDump}
+                  onChange={(e) => setBrainDump(e.target.value)}
+                  placeholder={`Explain "${concept.title}" in your own words (or say "I don't know" if you want to review prerequisites)…`}
+                  className="w-full rounded-2xl bg-[#FBF8F1] border border-[#E6E0D4] p-4 text-sm text-[#11221A]"
+                />
+
+                <button
+                  type="button"
+                  disabled={!brainDump.trim()}
+                  onClick={() => evaluateTextInto4Step(brainDump, "voice-brain-dump")}
+                  className="w-full py-3 rounded-full bg-[#2F6B4F] hover:bg-[#25573f] disabled:opacity-40 text-white text-xs font-bold cursor-pointer"
+                >
+                  Check My Understanding →
+                </button>
+              </>
+            )}
+
+            {mode === "blocks" && (
+              <>
+                <p className="text-xs font-bold uppercase tracking-wider text-[#2F6B4F]">
+                  Tap Concept Blocks in Order
+                </p>
+                <div className="space-y-2">
+                  {concept.visualBlocks.map((blk) => {
+                    const orderIdx = selectedBlockIds.indexOf(blk.id);
+                    const picked = orderIdx !== -1;
+                    return (
+                      <button
+                        key={blk.id}
+                        type="button"
+                        onClick={() =>
+                          setSelectedBlockIds((prev) =>
+                            prev.includes(blk.id)
+                              ? prev.filter((id) => id !== blk.id)
+                              : [...prev, blk.id]
+                          )
+                        }
+                        className={`w-full text-left rounded-2xl border p-3.5 transition-all cursor-pointer flex items-center justify-between gap-3 ${
+                          picked
+                            ? "bg-[#DCE8D5] border-[#2F6B4F]"
+                            : "bg-[#FBF8F1] border-[#E6E0D4] hover:border-[#2F6B4F]/50"
+                        }`}
+                      >
+                        <div>
+                          <span className="text-[10px] font-bold uppercase text-[#5A6B61]">
+                            {blk.role}
+                          </span>
+                          <p className="text-sm font-bold text-[#11221A]">{blk.label}</p>
+                        </div>
+                        {picked && (
+                          <span className="w-7 h-7 rounded-full bg-[#13281F] text-[#F3C853] text-xs font-extrabold flex items-center justify-center">
                             {orderIdx + 1}
                           </span>
                         )}
-                      </div>
-                      <p
-                        className={`text-xs font-bold ${
-                          isPicked ? "text-[#FBF8F1]" : "text-[#11221A]"
-                        }`}
-                      >
-                        {block.label}
-                      </p>
-                      <p
-                        className={`text-[11px] mt-1 line-clamp-2 ${
-                          isPicked ? "text-[#B8C7BE]" : "text-[#5A6B61]"
-                        }`}
-                      >
-                        {block.sentenceFragment}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  disabled={selectedBlockIds.length === 0}
+                  onClick={() => {
+                    const text = selectedBlockIds
+                      .map((id) => concept.visualBlocks.find((b) => b.id === id)?.sentenceFragment)
+                      .filter(Boolean)
+                      .join(" ");
+                    void evaluateTextInto4Step(text, "visual-blocks");
+                  }}
+                  className="w-full py-3 rounded-full bg-[#2F6B4F] disabled:opacity-40 text-white text-xs font-bold cursor-pointer"
+                >
+                  Evaluate Sequence →
+                </button>
+              </>
+            )}
 
-              <div className="rounded-2xl bg-[#FBF8F1] border border-[#E6E0D4] p-4 min-h-[76px]">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-[#5A6B61] mb-1">
-                  Assembled Sentence Preview
+            {mode === "viva" && (
+              <>
+                <p className="text-xs font-bold uppercase tracking-wider text-[#2F6B4F]">
+                  Calm Viva Question
                 </p>
-                <p className="text-sm text-[#11221A] leading-relaxed">
-                  {assembledSentence || "Tap blocks above to build your answer..."}
-                </p>
-              </div>
-
-              <button
-                type="button"
-                disabled={selectedBlockIds.length === 0}
-                onClick={() => evaluateTextInto4Step(assembledSentence, "visual-blocks")}
-                className="w-full py-3 px-4 rounded-full bg-[#13281F] hover:bg-[#1B362A] disabled:opacity-40 text-[#FBF8F1] text-xs font-bold transition-colors cursor-pointer"
-              >
-                Check Block Sequence &amp; Generate Outline
-              </button>
-            </>
-          )}
-
-          {mode === "viva" && (
-            <>
-              <div className="rounded-2xl bg-[#FBF8F1] border border-[#E6E0D4] p-4 space-y-2">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-[#D97757]">
-                  Low-Pressure Viva Question
-                </p>
-                <p className="text-sm font-medium text-[#11221A] leading-relaxed">
+                <p className="text-sm font-bold text-[#11221A] bg-[#FBF8F1] rounded-2xl p-4 border border-[#E6E0D4]">
                   {concept.vivaQuestion}
                 </p>
                 <button
                   type="button"
                   onClick={() => setShowVivaHint((v) => !v)}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2F6B4F] hover:underline pt-1 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D99B26] cursor-pointer"
                 >
                   <Lightbulb className="w-3.5 h-3.5" />
                   {showVivaHint ? "Hide Gentle Hint" : "Need a Gentle Hint?"}
                 </button>
                 {showVivaHint && (
-                  <p className="text-xs text-[#5A6B61] bg-white rounded-xl p-3 border border-[#E6E0D4]">
+                  <p className="text-xs text-[#5A6B61] bg-[#F4EFE4] rounded-xl p-3">
                     {concept.vivaHint}
                   </p>
                 )}
+                <textarea
+                  rows={4}
+                  value={vivaAnswer}
+                  onChange={(e) => setVivaAnswer(e.target.value)}
+                  placeholder="Write 1–3 calm sentences…"
+                  className="w-full rounded-2xl bg-[#FBF8F1] border border-[#E6E0D4] p-4 text-sm"
+                />
+                <button
+                  type="button"
+                  disabled={!vivaAnswer.trim()}
+                  onClick={() => evaluateTextInto4Step(vivaAnswer, "viva-sim")}
+                  className="w-full py-3 rounded-full bg-[#2F6B4F] disabled:opacity-40 text-white text-xs font-bold cursor-pointer"
+                >
+                  Check Viva Answer →
+                </button>
+              </>
+            )}
+          </div>
+
+          {/* Right Honest Evaluation Panel */}
+          <div className="lg:col-span-6 rounded-3xl bg-white border border-[#E6E0D4] p-5 space-y-4">
+            {!result ? (
+              <div className="text-center py-12 px-4">
+                <Sparkles className="w-8 h-8 text-[#D99B26] mx-auto mb-2" />
+                <p className="text-sm font-bold text-[#11221A]">
+                  Your Honest Feedback &amp; 4-Step Exam Outline Appear Here
+                </p>
+                <p className="text-xs text-[#5A6B61] mt-1">
+                  We celebrate what&apos;s accurate, clearly show what&apos;s missing, and link prerequisites if you need a quick refresher.
+                </p>
               </div>
-
-              <textarea
-                rows={4}
-                value={vivaAnswer}
-                onChange={(e) => setVivaAnswer(e.target.value)}
-                placeholder="Answer calmly in 1-2 short sentences..."
-                className="w-full rounded-2xl bg-[#FBF8F1] border border-[#E6E0D4] p-4 text-sm text-[#11221A] placeholder-[#8B9890] focus:outline-none focus:border-[#2F6B4F]"
-              />
-
-              <button
-                type="button"
-                disabled={!vivaAnswer.trim()}
-                onClick={() => evaluateTextInto4Step(vivaAnswer, "viva-sim")}
-                className="w-full py-3 px-4 rounded-full bg-[#13281F] hover:bg-[#1B362A] disabled:opacity-40 text-[#FBF8F1] text-xs font-bold transition-colors cursor-pointer"
-              >
-                Get &ldquo;What You Got Right&rdquo; Feedback
-              </button>
-            </>
-          )}
-        </div>
-
-        {/* Right: "What You Got Right" + 4-Step Exam Output */}
-        <div className="lg:col-span-6 rounded-3xl bg-white border border-[#E6E0D4] p-6 shadow-[0_2px_12px_rgba(17,34,26,0.03)]">
-          {result ? (
-            <div className="space-y-4">
-              <div className="rounded-2xl bg-[#DCE8D5]/70 border border-[#B8CFA9] p-4 space-y-2">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#11221A]">
-                  <CheckCircle2 className="w-4 h-4 text-[#2F6B4F]" />
-                  What You Got Right
-                </div>
-                <ul className="space-y-1.5">
-                  {result.detectedValidPoints.map((pt, i) => (
-                    <li
-                      key={i}
-                      className="text-xs sm:text-sm text-[#11221A] flex items-start gap-2"
-                    >
-                      <span className="text-[#2F6B4F] font-bold mt-0.5">•</span>
-                      <span>{pt}</span>
-                    </li>
-                  ))}
-                </ul>
-                {result.missingKeywords.length > 0 && (
-                  <p className="text-xs text-[#5A6B61] pt-1">
-                    <span className="text-[#B7791F] font-bold">
-                      Bonus keywords to sprinkle in:{" "}
-                    </span>
-                    {result.missingKeywords.join(", ")}
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-2.5">
+            ) : (
+              <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#5A6B61]">
-                    Your 4-Step Exam-Ready Outline
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const full = [
-                        result.structuredExamAnswer.step1Define,
-                        result.structuredExamAnswer.step2Mechanism,
-                        result.structuredExamAnswer.step3ExampleOrLink,
-                        result.structuredExamAnswer.step4Conclusion,
-                      ]
-                        .filter(Boolean)
-                        .join(" ");
-                      void navigator.clipboard?.writeText(full);
-                      setCopiedAnswer(true);
-                      window.setTimeout(() => setCopiedAnswer(false), 2000);
-                    }}
-                    className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#FBF8F1] border border-[#E6E0D4] text-[11px] font-semibold text-[#11221A] hover:bg-[#DCE8D5] cursor-pointer"
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full border text-xs font-extrabold ${verdictStyle}`}
                   >
-                    {copiedAnswer ? (
-                      <>
-                        <Check className="w-3 h-3 text-[#2F6B4F]" />
-                        Copied
-                      </>
+                    {result.verdict === "Correct" ? (
+                      <CheckCircle2 className="w-3.5 h-3.5" />
                     ) : (
-                      <>
-                        <Copy className="w-3 h-3" />
-                        Copy Answer
-                      </>
+                      <AlertTriangle className="w-3.5 h-3.5" />
                     )}
-                  </button>
-                </div>
-                {[
-                  {
-                    step: "1. Define / Trigger",
-                    text: result.structuredExamAnswer.step1Define,
-                  },
-                  {
-                    step: "2. Core Process",
-                    text: result.structuredExamAnswer.step2Mechanism,
-                  },
-                  {
-                    step: "3. Mechanism / Link",
-                    text: result.structuredExamAnswer.step3ExampleOrLink,
-                  },
-                  {
-                    step: "4. Outcome",
-                    text: result.structuredExamAnswer.step4Conclusion,
-                  },
-                ].map((row) => (
-                  <div
-                    key={row.step}
-                    className="rounded-2xl bg-[#FBF8F1] border border-[#E6E0D4] p-3.5"
-                  >
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#2F6B4F] mb-0.5">
-                      {row.step}
-                    </p>
-                    <p className="text-xs sm:text-sm text-[#11221A] leading-relaxed">
-                      {row.text}
-                    </p>
-                  </div>
-                ))}
-              </div>
-              {result.encouragingFeedback && (
-                <p className="text-xs text-[#2F6B4F] font-medium pt-1">
-                  {result.encouragingFeedback}
+                    {result.verdict}
+                  </span>
                   {result.milestoneUnlocked && (
-                    <span className="ml-2 inline-flex px-2 py-0.5 rounded-full bg-[#F3C853]/30 text-[#11221A] text-[10px] font-bold">
-                      Badge: {result.milestoneUnlocked}
+                    <span className="text-[11px] font-bold text-[#2F6B4F]">
+                      🏅 {result.milestoneUnlocked}
                     </span>
                   )}
-                </p>
-              )}
-            </div>
-          ) : (
-            <div className="text-center py-12 px-4">
-              <p className="text-sm font-bold text-[#11221A] mb-1.5">
-                Your structured exam outline appears here
-              </p>
-              <p className="text-xs text-[#5A6B61] leading-relaxed max-w-sm mx-auto">
-                We highlight what you already understand first, then organize your thoughts into a clean 4-step exam answer—never penalizing spelling or pauses.
-              </p>
-            </div>
-          )}
+                </div>
+
+                {result.encouragingFeedback && (
+                  <p className="text-xs text-[#11221A] bg-[#FBF8F1] border border-[#E6E0D4] rounded-2xl p-3.5 leading-relaxed">
+                    {result.encouragingFeedback}
+                  </p>
+                )}
+
+                {result.detectedValidPoints.length > 0 && (
+                  <div className="rounded-2xl bg-[#EFF6EB] border border-[#CFE0C5] p-3.5 space-y-1.5">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#2F6B4F]">
+                      What You Got Right
+                    </p>
+                    <ul className="text-xs text-[#11221A] space-y-1 list-disc pl-4">
+                      {result.detectedValidPoints.map((pt, i) => (
+                        <li key={i}>{pt}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {result.wrongOrMissingPoints && result.wrongOrMissingPoints.length > 0 && (
+                  <div className="rounded-2xl bg-[#FEF2F2] border border-[#FECACA] p-3.5 space-y-1.5">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#B91C1C]">
+                      What Was Wrong or Missing
+                    </p>
+                    <ul className="text-xs text-[#7F1D1D] space-y-1 list-disc pl-4">
+                      {result.wrongOrMissingPoints.map((pt, i) => (
+                        <li key={i}>{pt}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {result.prerequisiteLinks && result.prerequisiteLinks.length > 0 && (
+                  <div className="rounded-2xl bg-[#F4EFE4] border border-[#E6E0D4] p-3.5 space-y-2">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#D97757]">
+                      Prerequisite Concepts to Relearn First
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {result.prerequisiteLinks.map((p) => (
+                        <button
+                          key={p.concept_id}
+                          type="button"
+                          onClick={() => onOpenPrerequisite?.(p.concept_id)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#E6E0D4] hover:border-[#2F6B4F] text-xs font-bold text-[#11221A] cursor-pointer"
+                        >
+                          <BookOpen className="w-3.5 h-3.5 text-[#2F6B4F]" />
+                          {p.title} →
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* 4-Step Exam Outline */}
+                <div className="rounded-2xl bg-[#13281F] text-[#FBF8F1] p-4 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#F3C853]">
+                      4-Step Exam Answer Reference
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const txt = [
+                          `1. Definition: ${result.structuredExamAnswer.step1Define}`,
+                          `2. Diagram Cue: ${result.structuredExamAnswer.step2Mechanism}`,
+                          `3. Working Steps: ${result.structuredExamAnswer.step3ExampleOrLink}`,
+                          `4. Conclusion: ${result.structuredExamAnswer.step4Conclusion}`,
+                        ].join("\n");
+                        void navigator.clipboard?.writeText(txt);
+                        setCopiedAnswer(true);
+                        setTimeout(() => setCopiedAnswer(false), 1800);
+                      }}
+                      className="inline-flex items-center gap-1 text-[11px] text-[#F3C853] cursor-pointer"
+                    >
+                      {copiedAnswer ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                      {copiedAnswer ? "Copied" : "Copy"}
+                    </button>
+                  </div>
+                  <div className="text-xs space-y-1.5 text-[#D6DFD9]">
+                    <p><strong className="text-white">1. Definition:</strong> {result.structuredExamAnswer.step1Define}</p>
+                    <p><strong className="text-white">2. Diagram Cue:</strong> {result.structuredExamAnswer.step2Mechanism}</p>
+                    <p><strong className="text-white">3. Working Steps:</strong> {result.structuredExamAnswer.step3ExampleOrLink}</p>
+                    <p><strong className="text-white">4. Conclusion:</strong> {result.structuredExamAnswer.step4Conclusion}</p>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
