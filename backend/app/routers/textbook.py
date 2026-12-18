@@ -1,0 +1,199 @@
+from __future__ import annotations
+
+import re
+import uuid
+from pathlib import Path
+from typing import Any
+
+from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, UploadFile
+
+from app.config import settings
+from app.schemas import (
+    AskRequest,
+    AskResponse,
+    BookSummaryItem,
+    CitationChunk,
+    JobStatusResponse,
+    ProcessRequest,
+    UploadResponse,
+)
+from app.services.chunker import chunk_pages
+from app.services.llm_engine import answer_rag_question
+from app.services.pdf_parser import detect_chapters, extract_pdf_pages
+from app.services.pipeline import request_pause, run_processing_pipeline
+from app.services.storage import (
+    delete_book_artifacts,
+    list_book_records,
+    load_book_record,
+    load_job_status,
+    save_book_record,
+    save_job_status,
+)
+from app.services.vector_store import index_chunks, query_similar_chunks
+
+router = APIRouter(prefix="/api/textbook", tags=["textbook"])
+
+
+def _slugify(value: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
+    return slug[:36] or "book"
+
+
+@router.post("/upload", response_model=UploadResponse)
+async def upload_textbook(
+    file: UploadFile = File(...),
+    subject_name: str = Form(...),
+    grade: str = Form("10th SSC"),
+    board: str = Form("Maharashtra State Board"),
+    doc_type: str = Form("textbook"),
+) -> UploadResponse:
+    if not file.filename or not file.filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="Only PDF files are supported.")
+
+    book_id = f"{_slugify(subject_name)}-{uuid.uuid4().hex[:6]}"
+    dest_path: Path = settings.UPLOADS_DIR / f"{book_id}.pdf"
+
+    content = await file.read()
+    dest_path.write_bytes(content)
+
+    pages = extract_pdf_pages(dest_path)
+    if not pages:
+        dest_path.unlink(missing_ok=True)
+        raise HTTPException(
+            status_code=400,
+            detail="Could not extract readable text from this PDF.",
+        )
+
+    detected_chapters = detect_chapters(dest_path, pages)
+    chunks = chunk_pages(book_id, pages, detected_chapters)
+    index_chunks(book_id, chunks)
+
+    record: dict[str, Any] = {
+        "book_id": book_id,
+        "subject_name": subject_name.strip(),
+        "grade": grade.strip(),
+        "board": board.strip(),
+        "doc_type": doc_type.strip(),
+        "total_pages": len(pages),
+        "status": "uploaded",
+        "detected_chapters": [c.model_dump() for c in detected_chapters],
+        "chapters": [],
+    }
+    save_book_record(record)
+    save_job_status(
+        JobStatusResponse(
+            book_id=book_id,
+            status="uploaded",
+            total_pages=len(pages),
+            percent_complete=0.0,
+        )
+    )
+
+    return UploadResponse(
+        book_id=book_id,
+        subject_name=record["subject_name"],
+        grade=record["grade"],
+        board=record["board"],
+        doc_type=record["doc_type"],
+        total_pages=len(pages),
+        detected_chapters=detected_chapters,
+        status="uploaded",
+    )
+
+
+@router.post("/{book_id}/process", response_model=JobStatusResponse)
+def process_textbook(
+    book_id: str,
+    req: ProcessRequest,
+    background_tasks: BackgroundTasks,
+) -> JobStatusResponse:
+    record = load_book_record(book_id)
+    if not record:
+        raise HTTPException(status_code=404, detail="Textbook not found.")
+
+    initial_status = JobStatusResponse(
+        book_id=book_id,
+        status="processing",
+        total_pages=record.get("total_pages", 0),
+        processed_chapters=(load_job_status(book_id).processed_chapters if load_job_status(book_id) and req.resume else []),
+    )
+    save_job_status(initial_status)
+    background_tasks.add_task(run_processing_pipeline, book_id, req)
+    return initial_status
+
+
+@router.post("/{book_id}/pause", response_model=JobStatusResponse)
+def pause_textbook_job(book_id: str) -> JobStatusResponse:
+    request_pause(book_id)
+    job = load_job_status(book_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found.")
+    job.status = "paused"
+    save_job_status(job)
+    return job
+
+
+@router.get("/{book_id}/status", response_model=JobStatusResponse)
+def get_textbook_status(book_id: str) -> JobStatusResponse:
+    job = load_job_status(book_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Textbook status not found.")
+    return job
+
+
+@router.get("/{book_id}/structure")
+def get_textbook_structure(book_id: str) -> dict[str, Any]:
+    record = load_book_record(book_id)
+    if not record:
+        raise HTTPException(status_code=404, detail="Textbook not found.")
+    return record
+
+
+@router.get("/list", response_model=list[BookSummaryItem])
+def list_textbooks() -> list[BookSummaryItem]:
+    return list_book_records()
+
+
+@router.post("/{book_id}/ask", response_model=AskResponse)
+def ask_textbook_tutor(book_id: str, req: AskRequest) -> AskResponse:
+    record = load_book_record(book_id)
+    if not record:
+        raise HTTPException(status_code=404, detail="Textbook not found.")
+
+    chap_num: int | None = None
+    if req.chapter_id and req.chapter_id.startswith("ch-"):
+        try:
+            chap_num = int(req.chapter_id.split("-")[1])
+        except ValueError:
+            chap_num = None
+
+    hits = query_similar_chunks(
+        book_id=book_id,
+        query=req.question,
+        top_k=5,
+        chapter_number=chap_num,
+    )
+    answer, grounded = answer_rag_question(
+        question=req.question,
+        retrieved_chunks=hits,
+        dyslexia_friendly=req.dyslexia_friendly,
+    )
+    citations = [
+        CitationChunk(
+            page_number=h["page_number"],
+            chapter_number=h["chapter_number"],
+            topic_title=h["topic_title"],
+            excerpt=h["content"][:240].strip(),
+            similarity=float(h.get("similarity", 0.0)),
+        )
+        for h in hits
+    ]
+    return AskResponse(answer=answer, citations=citations, grounded=grounded)
+
+
+@router.delete("/{book_id}")
+def delete_textbook(book_id: str) -> dict[str, str]:
+    removed = delete_book_artifacts(book_id)
+    if not removed:
+        raise HTTPException(status_code=404, detail="Textbook not found.")
+    return {"status": "deleted", "book_id": book_id}

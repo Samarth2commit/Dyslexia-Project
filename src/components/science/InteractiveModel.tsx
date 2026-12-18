@@ -1,0 +1,722 @@
+"use client";
+
+import { useState } from "react";
+import { RotateCcw, Sparkles, Sliders } from "lucide-react";
+import { DiagramType, SimulationType } from "@/data/science1-data";
+
+interface InteractiveModelProps {
+  diagramType: DiagramType;
+  diagramTitle: string;
+  diagramCaption: string;
+  simulationType: SimulationType;
+  simulationTitle: string;
+}
+
+function TextbookDiagramSVG({ type }: { type: DiagramType }) {
+  switch (type) {
+    case "gravitation-apple-moon":
+    case "tides-earth-moon":
+      return (
+        <svg viewBox="0 0 360 190" className="w-full h-48">
+          <rect width="360" height="190" rx="20" fill="#F4F9FF" />
+          {/* Earth */}
+          <circle cx="110" cy="110" r="46" fill="#60A5FA" />
+          <path d="M85 90 Q105 75 128 96 Q118 125 90 120 Z" fill="#34D399" />
+          <text x="110" y="172" textAnchor="middle" fontSize="11" fontWeight="700" fill="#1E3A8A">
+            Earth (Centre of Mass)
+          </text>
+          {/* Apple & downward arrow */}
+          <circle cx="110" cy="36" r="7" fill="#EF4444" />
+          <line x1="110" y1="45" x2="110" y2="104" stroke="#DC2626" strokeWidth="2.5" strokeDasharray="4 3" />
+          <circle cx="110" cy="110" r="4" fill="#111827" />
+          <text x="122" y="42" fontSize="10" fontWeight="600" fill="#991B1B">
+            Falling Apple
+          </text>
+          {/* Moon & gravitational pull */}
+          <circle cx="290" cy="70" r="20" fill="#CBD5E1" stroke="#94A3B8" strokeWidth="2" />
+          <line x1="270" y1="78" x2="160" y2="105" stroke="#2563EB" strokeWidth="2.5" strokeDasharray="5 4" />
+          <text x="290" y="106" textAnchor="middle" fontSize="11" fontWeight="700" fill="#334155">
+            Moon (Orbit)
+          </text>
+        </svg>
+      );
+
+    case "circular-tangent":
+      return (
+        <svg viewBox="0 0 360 190" className="w-full h-48">
+          <rect width="360" height="190" rx="20" fill="#FFFDF7" />
+          <circle cx="150" cy="95" r="58" fill="none" stroke="#93C5FD" strokeWidth="2.5" strokeDasharray="6 4" />
+          <circle cx="150" cy="95" r="8" fill="#FF8C69" />
+          <text x="150" y="118" textAnchor="middle" fontSize="10" fontWeight="700" fill="#9A3412">
+            Centre
+          </text>
+          {/* Stone */}
+          <circle cx="150" cy="37" r="9" fill="#374151" />
+          {/* Centripetal arrow */}
+          <line x1="150" y1="48" x2="150" y2="83" stroke="#EF4444" strokeWidth="2.5" />
+          <text x="156" y="68" fontSize="10" fontWeight="700" fill="#DC2626">
+            Centripetal Force
+          </text>
+          {/* Tangent arrow */}
+          <line x1="160" y1="37" x2="295" y2="37" stroke="#10B981" strokeWidth="2.5" />
+          <polygon points="295,37 286,32 286,42" fill="#10B981" />
+          <text x="235" y="26" textAnchor="middle" fontSize="10" fontWeight="700" fill="#047857">
+            Tangent Velocity (if released)
+          </text>
+        </svg>
+      );
+
+    case "kepler-ellipse":
+      return (
+        <svg viewBox="0 0 360 190" className="w-full h-48">
+          <rect width="360" height="190" rx="20" fill="#F8FAFC" />
+          <ellipse cx="180" cy="95" rx="130" ry="62" fill="none" stroke="#64748B" strokeWidth="2.5" />
+          {/* Sun at focus F1 */}
+          <circle cx="115" cy="95" r="14" fill="#F59E0B" />
+          <text x="115" y="122" textAnchor="middle" fontSize="10" fontWeight="700" fill="#B45309">
+            Sun (Focus)
+          </text>
+          {/* Equal Area Sector 1 */}
+          <path d="M115 95 L55 72 A130 62 0 0 0 55 118 Z" fill="#93C5FD" opacity="0.65" />
+          {/* Equal Area Sector 2 */}
+          <path d="M115 95 L292 66 A130 62 0 0 1 298 112 Z" fill="#93C5FD" opacity="0.65" />
+          <circle cx="295" cy="88" r="7" fill="#2563EB" />
+          <text x="255" y="145" fontSize="10" fontWeight="700" fill="#1E40AF">
+            Area 1 = Area 2 in equal time
+          </text>
+        </svg>
+      );
+
+    case "universal-gravitation":
+    case "free-fall":
+      return (
+        <svg viewBox="0 0 360 190" className="w-full h-48">
+          <rect width="360" height="190" rx="20" fill="#F0FDF4" />
+          <circle cx="95" cy="90" r="24" fill="#3B82F6" />
+          <text x="95" y="94" textAnchor="middle" fontSize="12" fontWeight="700" fill="#FFF">
+            m₁
+          </text>
+          <circle cx="265" cy="90" r="30" fill="#10B981" />
+          <text x="265" y="94" textAnchor="middle" fontSize="12" fontWeight="700" fill="#FFF">
+            m₂
+          </text>
+          <line x1="124" y1="90" x2="230" y2="90" stroke="#374151" strokeWidth="2" strokeDasharray="4 4" />
+          <text x="177" y="82" textAnchor="middle" fontSize="11" fontWeight="700" fill="#111827">
+            d (distance)
+          </text>
+          <text x="180" y="152" textAnchor="middle" fontSize="12" fontWeight="700" fill="#1E3A8A">
+            F = G · m₁ · m₂ / d²
+          </text>
+        </svg>
+      );
+
+    case "periodic-triads":
+    case "modern-periodic-blocks":
+    case "periodic-trends":
+      return (
+        <svg viewBox="0 0 360 190" className="w-full h-48">
+          <rect width="360" height="190" rx="20" fill="#F0FDFA" />
+          {/* s-block */}
+          <rect x="28" y="45" width="44" height="105" rx="8" fill="#99F6E4" stroke="#0D9488" strokeWidth="1.5" />
+          <text x="50" y="102" textAnchor="middle" fontSize="11" fontWeight="700" fill="#115E59">
+            s-block
+          </text>
+          {/* d-block */}
+          <rect x="78" y="75" width="136" height="75" rx="8" fill="#FDE68A" stroke="#D97706" strokeWidth="1.5" />
+          <text x="146" y="116" textAnchor="middle" fontSize="11" fontWeight="700" fill="#92400E">
+            d-block (Transition)
+          </text>
+          {/* p-block */}
+          <rect x="220" y="45" width="112" height="105" rx="8" fill="#BFDBFE" stroke="#2563EB" strokeWidth="1.5" />
+          <text x="276" y="102" textAnchor="middle" fontSize="11" fontWeight="700" fill="#1E40AF">
+            p-block
+          </text>
+          {/* Trend arrow */}
+          <line x1="40" y1="26" x2="310" y2="26" stroke="#DC2626" strokeWidth="2.5" />
+          <polygon points="315,26 305,21 305,31" fill="#DC2626" />
+          <text x="175" y="18" textAnchor="middle" fontSize="10" fontWeight="700" fill="#991B1B">
+            Radius ↓ | Electronegativity ↑ | Nonmetallic ↑
+          </text>
+        </svg>
+      );
+
+    case "heat-phase-graph":
+      return (
+        <svg viewBox="0 0 360 190" className="w-full h-48">
+          <rect width="360" height="190" rx="20" fill="#FFF7ED" />
+          <line x1="45" y1="22" x2="45" y2="155" stroke="#374151" strokeWidth="2" />
+          <line x1="45" y1="155" x2="330" y2="155" stroke="#374151" strokeWidth="2" />
+          {/* AB flat 0C, BC ramp, CD flat 100C */}
+          <polyline
+            points="50,145 120,145 220,55 310,55"
+            fill="none"
+            stroke="#EA580C"
+            strokeWidth="3.5"
+            strokeLinecap="round"
+          />
+          <text x="85" y="137" textAnchor="middle" fontSize="10" fontWeight="700" fill="#9A3412">
+            AB: Melting 0°C
+          </text>
+          <text x="190" y="106" fontSize="10" fontWeight="700" fill="#1E40AF">
+            BC: Water Heating
+          </text>
+          <text x="265" y="45" textAnchor="middle" fontSize="10" fontWeight="700" fill="#9A3412">
+            CD: Boiling 100°C
+          </text>
+          <text x="185" y="175" textAnchor="middle" fontSize="10" fontWeight="700" fill="#4B5563">
+            Time (Minutes) →
+          </text>
+        </svg>
+      );
+
+    case "anomalous-water":
+    case "regelation-wire":
+    case "calorimeter-exchange":
+      return (
+        <svg viewBox="0 0 360 190" className="w-full h-48">
+          <rect width="360" height="190" rx="20" fill="#EFF6FF" />
+          <line x1="50" y1="25" x2="50" y2="150" stroke="#374151" strokeWidth="2" />
+          <line x1="50" y1="150" x2="320" y2="150" stroke="#374151" strokeWidth="2" />
+          {/* U-curve dipping at 4°C */}
+          <path d="M60 55 Q150 165 300 48" fill="none" stroke="#2563EB" strokeWidth="3.5" />
+          <circle cx="165" cy="112" r="5" fill="#DC2626" />
+          <line x1="165" y1="112" x2="165" y2="150" stroke="#DC2626" strokeDasharray="3 3" />
+          <text x="165" y="166" textAnchor="middle" fontSize="11" fontWeight="700" fill="#DC2626">
+            4°C (Min Volume / Max Density)
+          </text>
+        </svg>
+      );
+
+    case "prism-dispersion":
+      return (
+        <svg viewBox="0 0 360 190" className="w-full h-48">
+          <rect width="360" height="190" rx="20" fill="#F8FAFC" />
+          <polygon points="160,30 100,150 220,150" fill="#E0F2FE" stroke="#0284C7" strokeWidth="2.5" />
+          <line x1="25" y1="110" x2="128" y2="92" stroke="#F59E0B" strokeWidth="4" />
+          <text x="65" y="88" fontSize="10" fontWeight="700" fill="#B45309">
+            White Light
+          </text>
+          {/* Spectrum */}
+          <line x1="190" y1="88" x2="320" y2="75" stroke="#EF4444" strokeWidth="3" />
+          <line x1="192" y1="94" x2="320" y2="90" stroke="#F97316" strokeWidth="3" />
+          <line x1="194" y1="100" x2="320" y2="105" stroke="#EAB308" strokeWidth="3" />
+          <line x1="196" y1="106" x2="320" y2="120" stroke="#22C55E" strokeWidth="3" />
+          <line x1="198" y1="112" x2="320" y2="135" stroke="#3B82F6" strokeWidth="3" />
+          <line x1="200" y1="118" x2="320" y2="150" stroke="#8B5CF6" strokeWidth="3" />
+          <text x="332" y="80" fontSize="9" fontWeight="700" fill="#DC2626">R</text>
+          <text x="332" y="152" fontSize="9" fontWeight="700" fill="#6D28D9">V</text>
+        </svg>
+      );
+
+    case "convex-ray-diagram":
+    case "eye-defects":
+      return (
+        <svg viewBox="0 0 360 190" className="w-full h-48">
+          <rect width="360" height="190" rx="20" fill="#F5F3FF" />
+          <line x1="20" y1="95" x2="340" y2="95" stroke="#6B7280" strokeWidth="1.5" />
+          {/* Convex lens */}
+          <ellipse cx="180" cy="95" rx="12" ry="62" fill="#DDD6FE" stroke="#7C3AED" strokeWidth="2" />
+          {/* Object */}
+          <line x1="70" y1="95" x2="70" y2="52" stroke="#111827" strokeWidth="3" />
+          <polygon points="70,46 65,55 75,55" fill="#111827" />
+          {/* Rays */}
+          <polyline points="70,48 180,48 290,142" fill="none" stroke="#EF4444" strokeWidth="2" />
+          <line x1="70" y1="48" x2="290" y2="142" stroke="#2563EB" strokeWidth="2" />
+          {/* Inverted Image */}
+          <line x1="290" y1="95" x2="290" y2="142" stroke="#059669" strokeWidth="3" />
+          <text x="120" y="110" fontSize="10" fontWeight="700" fill="#4B5563">F₁</text>
+          <text x="235" y="110" fontSize="10" fontWeight="700" fill="#4B5563">F₂</text>
+        </svg>
+      );
+
+    case "solenoid-field":
+    case "electric-motor":
+    case "joule-heating":
+    case "ac-dc-wave":
+      return (
+        <svg viewBox="0 0 360 190" className="w-full h-48">
+          <rect width="360" height="190" rx="20" fill="#FEFCE8" />
+          {/* Solenoid loops */}
+          {[110, 130, 150, 170, 190, 210, 230].map((x) => (
+            <ellipse
+              key={x}
+              cx={x}
+              cy="95"
+              rx="8"
+              ry="28"
+              fill="none"
+              stroke="#D97706"
+              strokeWidth="2.5"
+            />
+          ))}
+          <line x1="60" y1="95" x2="300" y2="95" stroke="#2563EB" strokeWidth="2" />
+          <line x1="75" y1="80" x2="285" y2="80" stroke="#2563EB" strokeWidth="1.5" strokeDasharray="4 3" />
+          <line x1="75" y1="110" x2="285" y2="110" stroke="#2563EB" strokeWidth="1.5" strokeDasharray="4 3" />
+          <text x="62" y="145" fontSize="11" fontWeight="700" fill="#1E40AF">S Pole</text>
+          <text x="268" y="145" fontSize="11" fontWeight="700" fill="#DC2626">N Pole</text>
+        </svg>
+      );
+
+    default:
+      return (
+        <svg viewBox="0 0 360 190" className="w-full h-48">
+          <rect width="360" height="190" rx="20" fill="#FDF2F8" />
+          <circle cx="95" cy="95" r="28" fill="#FBCFE8" stroke="#DB2777" strokeWidth="2" />
+          <text x="95" y="99" textAnchor="middle" fontSize="11" fontWeight="700" fill="#831843">
+            Reactants
+          </text>
+          <line x1="135" y1="95" x2="215" y2="95" stroke="#111827" strokeWidth="2.5" />
+          <polygon points="222,95 212,90 212,100" fill="#111827" />
+          <circle cx="265" cy="95" r="28" fill="#A7F3D0" stroke="#059669" strokeWidth="2" />
+          <text x="265" y="99" textAnchor="middle" fontSize="11" fontWeight="700" fill="#064E3B">
+            Products
+          </text>
+        </svg>
+      );
+  }
+}
+
+function InteractiveSimulation({ type }: { type: SimulationType }) {
+  // Ch 1 Gravity Calculator
+  const [m1, setM1] = useState(75);
+  const [m2, setM2] = useState(80);
+  const [dist, setDist] = useState(1);
+
+  // Ch 1 Earth vs Moon
+  const [earthJump, setEarthJump] = useState(1.2);
+
+  // Ch 2 Period 2 Slider
+  const [periodIdx, setPeriodIdx] = useState(0);
+  const period2 = [
+    { sym: "Li", name: "Lithium", r: 152, shells: 2, type: "Metal" },
+    { sym: "Be", name: "Beryllium", r: 111, shells: 2, type: "Metal" },
+    { sym: "B", name: "Boron", r: 88, shells: 2, type: "Metalloid" },
+    { sym: "C", name: "Carbon", r: 77, shells: 2, type: "Nonmetal" },
+    { sym: "N", name: "Nitrogen", r: 74, shells: 2, type: "Nonmetal" },
+    { sym: "O", name: "Oxygen", r: 66, shells: 2, type: "Nonmetal" },
+  ];
+
+  // Ch 3 Equation Balancer
+  const [cNaoh, setCNaoh] = useState(1);
+  const [cH2o, setCH2o] = useState(1);
+
+  // Ch 4 Polarity toggle
+  const [reversed, setReversed] = useState(false);
+
+  // Ch 5 Heat Slider
+  const [temp, setTemp] = useState(4);
+
+  // Ch 6 TIR Slider
+  const [angleI, setAngleI] = useState(30);
+
+  // Ch 7 Lens Object Position
+  const [objPosIdx, setObjPosIdx] = useState(0);
+  const lensPositions = [
+    { label: "Beyond 2F₁", img: "Between F₂ & 2F₂", size: "Smaller", nature: "Real & Inverted" },
+    { label: "At 2F₁", img: "At 2F₂", size: "Same Size", nature: "Real & Inverted" },
+    { label: "Between F₁ & 2F₁", img: "Beyond 2F₂", size: "Larger", nature: "Real & Inverted" },
+    { label: "Between F₁ & O", img: "Same side as object", size: "Very Large", nature: "Virtual & Erect" },
+  ];
+
+  // Ch 8 Ore Selector
+  const [oreIdx, setOreIdx] = useState(0);
+  const ores = [
+    { ore: "Zinc Blende (ZnS)", method: "Froth Floatation", reason: "Hydrophobic sulphide sticks to pine oil foam." },
+    { ore: "Cassiterite (SnO₂ + FeWO₄)", method: "Magnetic Separation", reason: "Magnetic FeWO₄ sticks to electromagnetic roller." },
+    { ore: "Bauxite (Al₂O₃·2H₂O)", method: "Leaching (Bayer's)", reason: "Alumina dissolves in NaOH while gangue stays solid." },
+  ];
+
+  if (type === "gravity-calculator") {
+    const force = ((6.67e-11 * m1 * m2) / (dist * dist)).toExponential(3);
+    return (
+      <div className="space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <label className="rounded-2xl bg-[#F8F5F0] p-3 text-xs font-semibold text-[#374151]">
+            Mass 1: <strong className="text-[#111827]">{m1} kg</strong>
+            <input type="range" min={10} max={200} value={m1} onChange={(e) => setM1(Number(e.target.value))} className="mt-2 w-full accent-[#FF8C69]" />
+          </label>
+          <label className="rounded-2xl bg-[#F8F5F0] p-3 text-xs font-semibold text-[#374151]">
+            Mass 2: <strong className="text-[#111827]">{m2} kg</strong>
+            <input type="range" min={10} max={200} value={m2} onChange={(e) => setM2(Number(e.target.value))} className="mt-2 w-full accent-[#FF8C69]" />
+          </label>
+          <label className="rounded-2xl bg-[#F8F5F0] p-3 text-xs font-semibold text-[#374151]">
+            Distance (d): <strong className="text-[#111827]">{dist} m</strong>
+            <input type="range" min={1} max={10} value={dist} onChange={(e) => setDist(Number(e.target.value))} className="mt-2 w-full accent-[#FF8C69]" />
+          </label>
+        </div>
+        <div className="rounded-2xl bg-[#DCEEFB] px-4 py-3 text-sm font-bold text-[#1E3A8A]">
+          Live Force F = {force} N
+        </div>
+      </div>
+    );
+  }
+
+  if (type === "earth-moon-jump") {
+    return (
+      <div className="space-y-3">
+        <label className="block rounded-2xl bg-[#F8F5F0] p-3.5 text-xs font-semibold text-[#374151]">
+          Your Jump Height on Earth: <strong className="text-[#111827]">{earthJump.toFixed(1)} m</strong>
+          <input type="range" min={0.5} max={2.5} step={0.1} value={earthJump} onChange={(e) => setEarthJump(Number(e.target.value))} className="mt-2 w-full accent-[#FF8C69]" />
+        </label>
+        <div className="grid grid-cols-2 gap-3 text-center">
+          <div className="rounded-2xl bg-[#DCEEFB] p-3">
+            <p className="text-xs font-bold text-[#1E5F8F]">Earth (g = 9.8 m/s²)</p>
+            <p className="text-lg font-extrabold text-[#111827]">{earthJump.toFixed(1)} m</p>
+          </div>
+          <div className="rounded-2xl bg-[#EAE4FA] p-3">
+            <p className="text-xs font-bold text-[#533BA6]">Moon (1/6th g)</p>
+            <p className="text-lg font-extrabold text-[#111827]">{(earthJump * 6).toFixed(1)} m</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (type === "periodic-trend-slider") {
+    const el = period2[periodIdx];
+    return (
+      <div className="space-y-3">
+        <label className="block rounded-2xl bg-[#F8F5F0] p-3.5 text-xs font-semibold text-[#374151]">
+          Slide Left → Right Across Period 2: <strong className="text-[#111827]">{el.name} ({el.sym})</strong>
+          <input type="range" min={0} max={period2.length - 1} value={periodIdx} onChange={(e) => setPeriodIdx(Number(e.target.value))} className="mt-2 w-full accent-[#74C9BC]" />
+        </label>
+        <div className="flex items-center justify-between rounded-2xl bg-[#E6F8F5] p-4">
+          <div>
+            <p className="text-sm font-bold text-[#111827]">Radius: {el.r} pm ({el.type})</p>
+            <p className="text-xs font-medium text-[#374151]">Shells: {el.shells} (fixed!)</p>
+          </div>
+          <div style={{ width: `${Math.round(el.r / 2.5)}px`, height: `${Math.round(el.r / 2.5)}px` }} className="rounded-full bg-[#74C9BC] flex items-center justify-center text-xs font-bold text-[#111827] transition-all duration-200">
+            {el.sym}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (type === "equation-balancer-sim") {
+    const isBalanced = cNaoh === 2 && cH2o === 2;
+    return (
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-center gap-2 rounded-2xl bg-[#F8F5F0] p-4 text-sm sm:text-base font-bold text-[#111827]">
+          <select value={cNaoh} onChange={(e) => setCNaoh(Number(e.target.value))} aria-label="NaOH coefficient" className="rounded-lg border border-[#D1D5DB] bg-white px-2 py-1">
+            {[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+          <span>NaOH + H₂SO₄ → Na₂SO₄ +</span>
+          <select value={cH2o} onChange={(e) => setCH2o(Number(e.target.value))} aria-label="H2O coefficient" className="rounded-lg border border-[#D1D5DB] bg-white px-2 py-1">
+            {[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+          <span>H₂O</span>
+        </div>
+        <div className={`rounded-2xl px-4 py-3 text-xs sm:text-sm font-bold ${isBalanced ? "bg-[#E8F8EE] text-[#237A4B]" : "bg-[#FEF3C7] text-[#92400E]"}`}>
+          {isBalanced
+            ? "Balanced! Left: Na(2), O(6), H(4), S(1) = Right: Na(2), O(6), H(4), S(1)."
+            : `Not balanced yet — Left Na=${cNaoh} vs Right Na=2; Left H=${cNaoh + 2} vs Right H=${cH2o * 2}.`}
+        </div>
+      </div>
+    );
+  }
+
+  if (type === "motor-polarity-sim") {
+    return (
+      <div className="space-y-3">
+        <button
+          type="button"
+          onClick={() => setReversed((prev) => !prev)}
+          className="inline-flex items-center gap-2 rounded-full bg-[#111827] px-4 py-2 text-xs font-bold text-white hover:bg-[#374151] transition-colors"
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+          <span>Swap Battery Polarity ({reversed ? "Reversed" : "Normal"})</span>
+        </button>
+        <div className="rounded-2xl bg-[#F5ECD7] p-4 text-sm font-semibold text-[#111827]">
+          Current direction: <strong>{reversed ? "B → A (Reversed)" : "A → B (Normal)"}</strong> • Motor / Needle deflects{" "}
+          <strong>{reversed ? "Clockwise (East)" : "Anticlockwise (West)"}</strong>
+        </div>
+      </div>
+    );
+  }
+
+  if (type === "heat-phase-slider") {
+    const phase = temp === 0 ? "Melting (Ice + Water)" : temp < 4 ? "Contracting Water (Anomalous!)" : temp === 4 ? "Maximum Density (4°C Peak)" : temp < 100 ? "Expanding Liquid Water" : "Boiling (Water + Steam)";
+    return (
+      <div className="space-y-3">
+        <label className="block rounded-2xl bg-[#F8F5F0] p-3.5 text-xs font-semibold text-[#374151]">
+          Water Temperature: <strong className="text-[#111827]">{temp}°C</strong>
+          <input type="range" min={0} max={100} value={temp} onChange={(e) => setTemp(Number(e.target.value))} className="mt-2 w-full accent-[#F09D75]" />
+        </label>
+        <div className="rounded-2xl bg-[#FBE4D8] px-4 py-3 text-sm font-bold text-[#9A3412]">
+          State: {phase}
+        </div>
+      </div>
+    );
+  }
+
+  if (type === "tir-angle-slider") {
+    const isTir = angleI > 42;
+    return (
+      <div className="space-y-3">
+        <label className="block rounded-2xl bg-[#F8F5F0] p-3.5 text-xs font-semibold text-[#374151]">
+          Incident Angle (i) in Glass: <strong className="text-[#111827]">{angleI}°</strong> (Critical Angle = 42°)
+          <input type="range" min={15} max={65} value={angleI} onChange={(e) => setAngleI(Number(e.target.value))} className="mt-2 w-full accent-[#74B4E6]" />
+        </label>
+        <div className={`rounded-2xl px-4 py-3 text-sm font-bold ${isTir ? "bg-[#FEF3C7] text-[#92400E]" : "bg-[#DCEEFB] text-[#1E3A8A]"}`}>
+          {isTir ? "Total Internal Reflection! All light reflects back inside glass." : angleI === 42 ? "At Critical Angle (r = 90°): Ray skims along boundary." : "Refraction: Ray exits into air bending away from normal."}
+        </div>
+      </div>
+    );
+  }
+
+  if (type === "lens-object-slider") {
+    const current = lensPositions[objPosIdx];
+    return (
+      <div className="space-y-3">
+        <div className="flex flex-wrap gap-2">
+          {lensPositions.map((pos, idx) => (
+            <button
+              key={pos.label}
+              type="button"
+              onClick={() => setObjPosIdx(idx)}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                objPosIdx === idx ? "bg-[#111827] text-white" : "bg-[#F3ECE6] text-[#374151]"
+              }`}
+            >
+              {pos.label}
+            </button>
+          ))}
+        </div>
+        <div className="rounded-2xl bg-[#EAE4FA] p-4 text-sm font-semibold text-[#111827] space-y-1">
+          <p>Image Position: <strong>{current.img}</strong></p>
+          <p>Size &amp; Nature: <strong>{current.size} • {current.nature}</strong></p>
+        </div>
+      </div>
+    );
+  }
+
+  const ore = ores[oreIdx];
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2">
+        {ores.map((item, idx) => (
+          <button
+            key={item.ore}
+            type="button"
+            onClick={() => setOreIdx(idx)}
+            className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
+              oreIdx === idx ? "bg-[#111827] text-white" : "bg-[#F3ECE6] text-[#374151]"
+            }`}
+          >
+            {item.ore}
+          </button>
+        ))}
+      </div>
+      <div className="rounded-2xl bg-[#D6F3EE] p-4 text-sm font-semibold text-[#111827]">
+        <p>Best Method: <strong>{ore.method}</strong></p>
+        <p className="text-xs text-[#374151] mt-1">{ore.reason}</p>
+      </div>
+    </div>
+  );
+}
+
+interface DiagramLabel {
+  label: string;
+  definition: string;
+}
+
+const DIAGRAM_LABELS: Record<DiagramType, DiagramLabel[]> = {
+  "gravitation-apple-moon": [
+    { label: "Centre of Mass", definition: "Earth pulls every object vertically downward toward its geometric centre." },
+    { label: "Moon Orbit", definition: "The Moon also falls toward Earth due to gravity, but its tangential speed keeps it in orbit." },
+  ],
+  "tides-earth-moon": [
+    { label: "High Tide Bulge", definition: "Water directly facing and opposite the Moon bulges upward due to gravitational pull." },
+    { label: "Low Tide", definition: "Water perpendicular to the Earth-Moon axis drops in level, creating low tide." },
+  ],
+  "circular-tangent": [
+    { label: "Centripetal Force", definition: "Centre-seeking force pulling the stone inward along the string." },
+    { label: "Tangent Velocity", definition: "If released, the stone flies off along the straight tangent perpendicular to the radius." },
+  ],
+  "kepler-ellipse": [
+    { label: "Sun at Focus (F1)", definition: "Kepler's 1st Law: Planet orbits in an ellipse with the Sun at one of the two foci." },
+    { label: "Equal Areas in Equal Time", definition: "Kepler's 2nd Law: The line joining planet and Sun sweeps equal areas in equal intervals." },
+  ],
+  "universal-gravitation": [
+    { label: "Inverse Square (1/d²)", definition: "Doubling the distance between two masses reduces gravitational force to one-fourth." },
+    { label: "Mutual Pull (F)", definition: "Both masses pull each other with equal and opposite gravitational force along the line joining their centres." },
+  ],
+  "free-fall": [
+    { label: "Only Gravity Acts", definition: "True free fall occurs only in a vacuum where air resistance and buoyant force are absent." },
+    { label: "g = 9.8 m/s²", definition: "Near Earth's surface, every freely falling object accelerates downward at 9.8 m/s²." },
+  ],
+  "periodic-triads": [
+    { label: "Dobereiner's Triad", definition: "Atomic mass of the middle element is approximately the arithmetic mean of the other two." },
+    { label: "Newlands' Octaves", definition: "Every eighth element shows properties similar to the first when arranged by atomic mass." },
+  ],
+  "modern-periodic-blocks": [
+    { label: "s-Block (Groups 1–2)", definition: "Normal elements with 1 or 2 valence electrons in the outermost s-orbital." },
+    { label: "p-Block (Groups 13–18)", definition: "Includes metals, nonmetals, metalloids (zig-zag line), and Noble Gases in Group 18." },
+    { label: "d & f Blocks", definition: "d-block holds Transition elements (Groups 3–12); f-block holds Lanthanides & Actinides." },
+  ],
+  "periodic-trends": [
+    { label: "Atomic Radius", definition: "Decreases across a period (left to right) due to higher nuclear charge; increases down a group." },
+    { label: "Metallic Character", definition: "Tendency to lose electrons increases down a group and decreases left to right across a period." },
+  ],
+  "mass-conservation-flask": [
+    { label: "Sealed Conical Flask", definition: "Total mass of reactants (CaCl₂ + Na₂SO₄) equals total mass of products (CaSO₄ + 2NaCl)." },
+    { label: "White Precipitate", definition: "Insoluble barium/calcium sulphate forms without changing total mass in the closed flask." },
+  ],
+  "equation-balancer": [
+    { label: "Coefficients Only", definition: "Always change whole-number coefficients in front of formulas—never alter chemical subscripts." },
+    { label: "Atom Count Check", definition: "Every element must have identical atom counts on the reactant (LHS) and product (RHS) sides." },
+  ],
+  "reaction-types": [
+    { label: "Combination / Decomposition", definition: "Two reactants combine into one product, or one compound breaks into simpler substances." },
+    { label: "Displacement / Double Displacement", definition: "A more reactive element replaces a less reactive one, or ions are exchanged." },
+  ],
+  "redox-rusting": [
+    { label: "Anode (Oxidation)", definition: "Iron loses electrons: Fe → Fe²⁺ + 2e⁻ at the centre of the water drop." },
+    { label: "Cathode (Reduction)", definition: "Oxygen accepts electrons with H⁺ ions to form water; Fe²⁺ oxidises to Fe₂O₃·H₂O rust." },
+  ],
+  "joule-heating": [
+    { label: "H = I²Rt", definition: "Heat produced in a resistor is proportional to I², resistance R, and time t." },
+    { label: "Nichrome Coil", definition: "High-resistivity alloy that glows red hot without oxidising easily in heaters and irons." },
+  ],
+  "solenoid-field": [
+    { label: "Uniform Interior Field", definition: "Magnetic field lines inside a current-carrying solenoid are parallel and uniform." },
+    { label: "Bar Magnet Equivalent", definition: "One end acts as a North pole and the other as a South pole depending on current direction." },
+  ],
+  "electric-motor": [
+    { label: "Split-Ring Commutator", definition: "Reverses current direction in the armature coil every half rotation so torque stays unidirectional." },
+    { label: "Fleming's Left-Hand Rule", definition: "Thumb = Force, Forefinger = Magnetic Field, Middle finger = Current." },
+  ],
+  "ac-dc-wave": [
+    { label: "Alternating Current (AC)", definition: "Reverses direction periodically (50 Hz in India = 100 direction reversals per second)." },
+    { label: "Direct Current (DC)", definition: "Flows steadily in only one direction without reversing polarity." },
+  ],
+  "heat-phase-graph": [
+    { label: "Flat Temperature Plateaus", definition: "Temperature stays constant at 0°C and 100°C while latent heat breaks intermolecular bonds." },
+    { label: "Latent Heat", definition: "Hidden heat absorbed during melting (80 cal/g) or boiling (540 cal/g) without temperature rise." },
+  ],
+  "regelation-wire": [
+    { label: "Pressure Melting", definition: "Weighted wire increases pressure, lowering ice's melting point below 0°C so the wire sinks." },
+    { label: "Refreezing Above", definition: "Once pressure releases above the wire, water refreezes, leaving the ice block intact." },
+  ],
+  "anomalous-water": [
+    { label: "4°C Density Peak", definition: "Water contracts when heated from 0°C to 4°C, reaching maximum density (1000 kg/m³) at 4°C." },
+    { label: "Hope's Apparatus", definition: "Demonstrates 4°C water sinking to the bottom thermometer while 0°C ice forms at the top." },
+  ],
+  "calorimeter-exchange": [
+    { label: "Heat Lost = Heat Gained", definition: "In an insulated calorimeter, heat lost by the hot object equals heat gained by water and calorimeter." },
+    { label: "Specific Heat (c)", definition: "Heat energy needed to raise the temperature of unit mass (1 kg or 1 g) by 1°C." },
+  ],
+  "glass-slab-refraction": [
+    { label: "Bending Toward Normal", definition: "Light entering denser glass from air slows down and bends toward the normal (i > r)." },
+    { label: "Lateral Displacement", definition: "Emergent ray is parallel to the incident ray (e = i) but shifted sideways." },
+  ],
+  "prism-dispersion": [
+    { label: "ROYGBIV Spectrum", definition: "White light splits into 7 colours because glass has slightly different refractive indices for each colour." },
+    { label: "Violet Bends Most", definition: "Red light has the longest wavelength and bends least; Violet has the shortest and bends most." },
+  ],
+  "total-internal-reflection": [
+    { label: "Critical Angle (i_c)", definition: "Angle of incidence in denser medium for which the refracted ray grazes along the boundary (r = 90°)." },
+    { label: "Total Internal Reflection", definition: "When i > i_c, 100% of light reflects back into the denser medium with no refraction." },
+  ],
+  "convex-ray-diagram": [
+    { label: "Principal Focus (F₁, F₂)", definition: "Parallel rays converge at F₂ after passing through a convex lens." },
+    { label: "Optical Centre (O)", definition: "Ray passing through O goes straight without any deviation." },
+  ],
+  "eye-defects": [
+    { label: "Myopia (Concave Lens)", definition: "Image forms in front of the retina; diverging concave lens shifts focus back onto the retina." },
+    { label: "Hypermetropia (Convex Lens)", definition: "Image forms behind the retina; converging convex lens brings near-object focus onto the retina." },
+  ],
+  "reactivity-series": [
+    { label: "High Reactivity (K, Na, Ca)", definition: "React vigorously even with cold water and are extracted by electrolysis." },
+    { label: "Low Reactivity (Cu, Ag, Au)", definition: "Found in free/native state or as simple sulphides; cannot displace H₂ from dilute acids." },
+  ],
+  "froth-floatation": [
+    { label: "Hydrophobic Sulphide Ore", definition: "Pine oil wets sulphide ore particles, which attach to air bubbles and float in the froth." },
+    { label: "Hydrophilic Gangue", definition: "Earthy impurities get wetted by water and settle at the bottom of the tank." },
+  ],
+};
+
+export function InteractiveModel({
+  diagramType,
+  diagramTitle,
+  diagramCaption,
+  simulationType,
+  simulationTitle,
+}: InteractiveModelProps) {
+  const labels = DIAGRAM_LABELS[diagramType] ?? [];
+  const [selectedLabelIdx, setSelectedLabelIdx] = useState<number>(0);
+  const activeLabel = labels[selectedLabelIdx] ?? null;
+
+  return (
+    <div className="space-y-5">
+      {/* Animated Textbook Diagram */}
+      <div className="rounded-3xl bg-white border border-[#F0E8E0] p-5 shadow-[0_4px_20px_rgba(0,0,0,0.03)] space-y-3">
+        <div className="flex items-center justify-between">
+          <h4 className="text-sm font-bold text-[#111827] flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-[#FF8C69]" />
+            {diagramTitle}
+          </h4>
+          <span className="rounded-full bg-[#FFF2EC] px-2.5 py-0.5 text-[11px] font-bold text-[#D95D39]">
+            Textbook Figure
+          </span>
+        </div>
+
+        <TextbookDiagramSVG type={diagramType} />
+
+        {labels.length > 0 && (
+          <div className="rounded-2xl bg-[#FFF8F2] border border-[#F0E8E0] p-3.5 space-y-2.5">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#9A3412]">
+              Tap a Diagram Label to Inspect
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {labels.map((item, idx) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  onClick={() => setSelectedLabelIdx(idx)}
+                  aria-pressed={selectedLabelIdx === idx}
+                  className={`rounded-full px-3 py-1 text-xs font-bold transition-colors ${
+                    selectedLabelIdx === idx
+                      ? "bg-[#111827] text-white"
+                      : "bg-white border border-[#E5E7EB] text-[#374151] hover:bg-[#F3ECE6]"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            {activeLabel && (
+              <p className="text-xs sm:text-sm font-medium text-[#1F2937] leading-[1.6]">
+                <strong className="text-[#111827]">{activeLabel.label}: </strong>
+                {activeLabel.definition}
+              </p>
+            )}
+          </div>
+        )}
+
+        <p className="text-xs sm:text-sm font-medium text-[#4B5563] leading-[1.6]">
+          {diagramCaption}
+        </p>
+      </div>
+
+      {/* Interactive Simulation */}
+      <div
+        id="interactive-simulation-box"
+        className="rounded-3xl bg-white border border-[#F0E8E0] p-5 shadow-[0_4px_20px_rgba(0,0,0,0.03)] space-y-4"
+      >
+        <div className="flex items-center justify-between">
+          <h4 className="text-sm font-bold text-[#111827] flex items-center gap-2">
+            <Sliders className="h-4 w-4 text-[#2E8B57]" />
+            {simulationTitle}
+          </h4>
+          <span className="rounded-full bg-[#E8F8EE] px-2.5 py-0.5 text-[11px] font-bold text-[#237A4B]">
+            Interactive Model
+          </span>
+        </div>
+
+        <InteractiveSimulation type={simulationType} />
+      </div>
+    </div>
+  );
+}

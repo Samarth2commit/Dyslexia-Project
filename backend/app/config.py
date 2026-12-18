@@ -1,94 +1,53 @@
-import logging
-from pydantic import field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pathlib import Path
+import os
+from dotenv import load_dotenv
 
-logger = logging.getLogger("dyslexia_backend")
-
-_PLACEHOLDER_PREFIXES = ("your-", "https://your-", "changeme", "placeholder")
-
-
-def _clean_value(value: str) -> str:
-    cleaned = (value or "").strip()
-    if len(cleaned) >= 2 and (
-        (cleaned[0] == '"' and cleaned[-1] == '"')
-        or (cleaned[0] == "'" and cleaned[-1] == "'")
-    ):
-        cleaned = cleaned[1:-1].strip()
-    return cleaned
+BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env")
 
 
-def _is_configured(value: str) -> bool:
-    cleaned = _clean_value(value)
-    if not cleaned:
-        return False
-    lower = cleaned.lower()
-    return not any(lower.startswith(prefix) for prefix in _PLACEHOLDER_PREFIXES)
+class Settings:
+    GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "").strip()
+    GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
+    GEMINI_EMBEDDING_MODEL: str = os.getenv(
+        "GEMINI_EMBEDDING_MODEL", "text-embedding-004"
+    ).strip()
 
+    REQUEST_DELAY_SECONDS: float = float(os.getenv("REQUEST_DELAY_SECONDS", "4.0"))
+    MAX_RETRIES: int = int(os.getenv("MAX_RETRIES", "5"))
 
-class Settings(BaseSettings):
-    model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
-        extra="ignore",
+    SUPABASE_URL: str = os.getenv("SUPABASE_URL", "").strip()
+    SUPABASE_KEY: str = os.getenv("SUPABASE_KEY", "").strip()
+    USE_LOCAL_STORAGE: bool = (
+        os.getenv("USE_LOCAL_STORAGE", "true").strip().lower() == "true"
     )
 
-    app_name: str = "Dyslexia Adaptive Learning API"
-    app_env: str = "development"
-    cors_origins: str = "http://localhost:3000"
+    CORS_ORIGINS: list[str] = [
+        origin.strip()
+        for origin in os.getenv(
+            "CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"
+        ).split(",")
+        if origin.strip()
+    ]
 
-    supabase_url: str = ""
-    supabase_secret_key: str = ""
-    supabase_service_role_key: str = ""
-    supabase_publishable_key: str = ""
-    supabase_jwks_url: str = ""
+    UPLOADS_DIR: Path = BASE_DIR / "uploads"
+    DATA_DIR: Path = BASE_DIR / "data"
+    CACHE_DIR: Path = DATA_DIR / "cache"
+    VECTORS_DIR: Path = DATA_DIR / "vectors"
+    BOOKS_DIR: Path = DATA_DIR / "books"
+    JOBS_DIR: Path = DATA_DIR / "jobs"
 
-    llm_api_key: str = ""
-    llm_model: str = "gemini-2.5-flash"
-    tts_api_key: str = ""
-
-    @field_validator(
-        "app_env",
-        "cors_origins",
-        "supabase_url",
-        "supabase_secret_key",
-        "supabase_service_role_key",
-        "supabase_publishable_key",
-        "supabase_jwks_url",
-        "llm_api_key",
-        "llm_model",
-        "tts_api_key",
-        mode="before",
-    )
-    @classmethod
-    def _strip_quotes_and_whitespace(cls, v: object) -> object:
-        if isinstance(v, str):
-            return _clean_value(v)
-        return v
-
-    @property
-    def cors_origin_list(self) -> list[str]:
-        origins = [o.strip() for o in self.cors_origins.split(",") if o.strip()]
-        if "http://localhost:3000" not in origins:
-            origins.insert(0, "http://localhost:3000")
-        return origins
-
-    @property
-    def active_supabase_secret_key(self) -> str:
-        if _is_configured(self.supabase_secret_key):
-            return self.supabase_secret_key
-        if _is_configured(self.supabase_service_role_key):
-            return self.supabase_service_role_key
-        return ""
-
-    @property
-    def has_supabase_config(self) -> bool:
-        return _is_configured(self.supabase_url) and bool(
-            self.active_supabase_secret_key
-        )
-
-    @property
-    def has_llm_config(self) -> bool:
-        return _is_configured(self.llm_api_key)
+    def ensure_dirs(self) -> None:
+        for path in (
+            self.UPLOADS_DIR,
+            self.DATA_DIR,
+            self.CACHE_DIR,
+            self.VECTORS_DIR,
+            self.BOOKS_DIR,
+            self.JOBS_DIR,
+        ):
+            path.mkdir(parents=True, exist_ok=True)
 
 
 settings = Settings()
+settings.ensure_dirs()

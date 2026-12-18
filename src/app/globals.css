@@ -1,65 +1,75 @@
 @import "tailwindcss";
 
-@layer base {
-  :root {
-    --ryze-sidebar: #0f2119;
-    --ryze-canvas: #fbf8f1;
-    --ryze-surface: #ffffff;
-    --ryze-surface-soft: #f4efe4;
-    --ryze-hero-start: #13281f;
-    --ryze-hero-end: #1b362a;
-    --ryze-border: #e6e0d4;
-    --ryze-ink: #11221a;
-    --ryze-muted: #5a6b61;
-    --ryze-gold: #f3c853;
-    --ryze-gold-deep: #d99b26;
-    --ryze-terracotta: #d97757;
-    --ryze-sage-pill: #dce8d5;
-    --ryze-sage: #2f6b4f;
-  }
-
-  html {
-    background-color: var(--ryze-canvas);
-    color: var(--ryze-ink);
-    color-scheme: light;
-  }
-
-  body {
-    background-color: var(--ryze-canvas);
-    color: var(--ryze-ink);
-    font-family: var(--font-jakarta), var(--font-lexend), system-ui, sans-serif;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-  }
+:root {
+  --background: #FFF8F2;
+  --foreground: #111827;
+  --coral: #FF8C69;
 }
 
-/* Custom subtle scrollbars matching Ryze warm cream UI */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: #fbf8f1;
-}
-::-webkit-scrollbar-thumb {
-  background: #d8d1c3;
-  border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #bfb6a4;
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-coral: var(--coral);
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
 
-@keyframes calm-pulse {
-  0%, 100% {
-    opacity: 0.45;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.12);
-  }
+html {
+  font-size: 16px;
+  scroll-behavior: smooth;
 }
 
-.animate-calm-pulse {
-  animation: calm-pulse 4s ease-in-out infinite;
+body {
+  background-color: #FFF8F2;
+  color: #111827;
+  font-family: var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  line-height: 1.6;
+  letter-spacing: 0.01em;
 }
+
+/* Clear, high-visibility focus rings for keyboard and accessibility navigation */
+*:focus-visible {
+  outline: 2.5px solid #FF8C69;
+  outline-offset: 2px;
+}
+
+/* Hide scrollbars cleanly for horizontal pill rows while keeping scrollability */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Expressive 60fps Mascot Animations for Sparky */
+@keyframes sparky-float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes sparky-tilt {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3deg); }
+}
+
+@keyframes sparky-jump {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  40% { transform: translateY(-9px) scale(1.06); }
+  70% { transform: translateY(-2px) scale(0.98); }
+}
+
+@keyframes sparky-talk {
+  0%, 100% { transform: scaleY(0.8); }
+  50% { transform: scaleY(1.35); }
+}
+
+@keyframes sparky-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.1); }
+}
+
+.animate-sparky-float { animation: sparky-float 3s ease-in-out infinite; }
+.animate-sparky-tilt { animation: sparky-tilt 2.2s ease-in-out infinite; }
+.animate-sparky-jump { animation: sparky-jump 0.9s ease-in-out infinite; }
+.animate-sparky-talk { animation: sparky-talk 0.35s ease-in-out infinite; transform-origin: center; }
+.animate-sparky-blink { animation: sparky-blink 4.5s ease-in-out infinite; transform-origin: center; }
