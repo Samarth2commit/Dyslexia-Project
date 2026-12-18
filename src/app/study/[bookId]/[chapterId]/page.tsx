@@ -90,6 +90,7 @@ function DynamicChapterWorkspaceContent({
 
   const [selectedTopicId, setSelectedTopicId] = useState<string | null>(null);
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>("notes");
+  const [topicWindowOpen, setTopicWindowOpen] = useState<boolean>(false);
   const [activeTrickyWord, setActiveTrickyWord] = useState<TrickyWord | null>(
     null
   );
@@ -209,37 +210,53 @@ function DynamicChapterWorkspaceContent({
         <p className="text-sm text-[#6B7280] mt-1">{chapter.subtitle}</p>
       </header>
 
-      {preferredMode === "guided" ? (
-        <RocketTrajectory
-          topics={chapter.topics}
-          completedTopicIds={completedTopicIds}
-          activeTopicId={activeTopic?.id ?? null}
-          onSelectTopic={(t) => {
-            setSelectedTopicId(t.id);
-            setWorkspaceTab("notes");
-          }}
-          onOpenMasteryToolkit={() => {
-            setToolkitInitialTab("lmr");
-            setToolkitOpen(true);
-          }}
-        />
-      ) : (
-        <LibraryModeGrid
-          topics={chapter.topics}
-          completedTopicIds={completedTopicIds}
-          weakTopicIds={weakTopicIds}
-          activeTopicId={activeTopic?.id ?? null}
-          onSelectTopic={(t, tab) => {
-            setSelectedTopicId(t.id);
-            if (tab === "examples") setWorkspaceTab("examples");
-            else if (tab === "videos") setWorkspaceTab("videos");
-            else setWorkspaceTab("notes");
-          }}
-        />
+      {!topicWindowOpen && (
+        preferredMode === "guided" ? (
+          <RocketTrajectory
+            topics={chapter.topics}
+            completedTopicIds={completedTopicIds}
+            activeTopicId={activeTopic?.id ?? null}
+            onSelectTopic={(t) => {
+              setSelectedTopicId(t.id);
+              setWorkspaceTab("notes");
+              setTopicWindowOpen(true);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            onOpenMasteryToolkit={() => {
+              setToolkitInitialTab("lmr");
+              setToolkitOpen(true);
+            }}
+          />
+        ) : (
+          <LibraryModeGrid
+            topics={chapter.topics}
+            completedTopicIds={completedTopicIds}
+            weakTopicIds={weakTopicIds}
+            activeTopicId={activeTopic?.id ?? null}
+            onSelectTopic={(t, tab) => {
+              setSelectedTopicId(t.id);
+              if (tab === "examples") setWorkspaceTab("examples");
+              else if (tab === "videos") setWorkspaceTab("videos");
+              else setWorkspaceTab("notes");
+              setTopicWindowOpen(true);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          />
+        )
       )}
 
-      {activeTopic && (
+      {topicWindowOpen && activeTopic && (
         <section className="space-y-5">
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setTopicWindowOpen(false)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-white border border-[#ECE4DA] px-4 py-1.5 text-xs font-bold text-[#111827] hover:border-[#FF8C69]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Back to {preferredMode === "guided" ? "Mission Map" : "Topic Library"}</span>
+            </button>
+          </div>
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-white border border-[#F0E8E0] p-5">
             <div>
               <p className="text-xs font-extrabold uppercase tracking-wider text-[#D95D39]">
@@ -327,6 +344,54 @@ function DynamicChapterWorkspaceContent({
               topicId={activeTopic.id}
             />
           )}
+
+          {/* Previous / Next Topic Navigation */}
+          {(() => {
+            const idx = chapter.topics.findIndex((t) => t.id === activeTopic.id);
+            const prev = idx > 0 ? chapter.topics[idx - 1] : null;
+            const next = idx >= 0 && idx < chapter.topics.length - 1 ? chapter.topics[idx + 1] : null;
+            return (
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#ECE4DA]">
+                {prev ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedTopicId(prev.id);
+                      setWorkspaceTab("notes");
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    className="inline-flex items-center gap-2 rounded-full bg-white border border-[#ECE4DA] px-4 py-2 text-xs font-bold text-[#111827] hover:border-[#FF8C69]"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    <span>Previous: {prev.title}</span>
+                  </button>
+                ) : (
+                  <span />
+                )}
+                {next ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedTopicId(next.id);
+                      setWorkspaceTab("notes");
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    className="inline-flex items-center gap-2 rounded-full bg-[#FF8C69] hover:bg-[#F57C57] px-5 py-2 text-xs font-extrabold text-white"
+                  >
+                    <span>Next: {next.title} →</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setTopicWindowOpen(false)}
+                    className="inline-flex items-center gap-2 rounded-full bg-[#111827] px-5 py-2 text-xs font-extrabold text-white"
+                  >
+                    <span>Finish &amp; Return to Map</span>
+                  </button>
+                )}
+              </div>
+            );
+          })()}
         </section>
       )}
 

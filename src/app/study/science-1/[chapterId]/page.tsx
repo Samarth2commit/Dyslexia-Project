@@ -59,6 +59,7 @@ function ChapterWorkspaceContent({
     chapter?.topics[0]?.id ?? null
   );
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>("notes");
+  const [topicWindowOpen, setTopicWindowOpen] = useState<boolean>(false);
   const [quizInProgress, setQuizInProgress] = useState<boolean>(false);
   const [guidedGateNotice, setGuidedGateNotice] = useState<string | null>(null);
   const [activeTrickyWord, setActiveTrickyWord] = useState<TrickyWord | null>(null);
@@ -112,6 +113,14 @@ function ChapterWorkspaceContent({
 
   const activeTopic: ScienceTopic | undefined =
     chapter.topics.find((t) => t.id === selectedTopicId) ?? chapter.topics[0];
+  const activeTopicIdx = activeTopic
+    ? chapter.topics.findIndex((t) => t.id === activeTopic.id)
+    : -1;
+  const prevTopic = activeTopicIdx > 0 ? chapter.topics[activeTopicIdx - 1] : null;
+  const nextTopic =
+    activeTopicIdx >= 0 && activeTopicIdx < chapter.topics.length - 1
+      ? chapter.topics[activeTopicIdx + 1]
+      : null;
 
   const stats = getChapterStats(chapter.topics.map((t) => t.id));
   const isChapterMastered = stats.percentage === 100;
@@ -129,9 +138,8 @@ function ChapterWorkspaceContent({
     setSelectedTopicId(topic.id);
     setWorkspaceTab(initialTab);
     setHighlightWords([]);
-    document
-      .getElementById("topic-workspace")
-      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setTopicWindowOpen(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleReviseFromQuiz = (topicId: string, trickyWords: string[]) => {
@@ -204,9 +212,8 @@ function ChapterWorkspaceContent({
               setToolkitOpen(false);
               setQuizInProgress(true);
               setWorkspaceTab("quiz");
-              document
-                .getElementById("topic-workspace")
-                ?.scrollIntoView({ behavior: "smooth", block: "start" });
+              setTopicWindowOpen(true);
+              window.scrollTo({ top: 0, behavior: "smooth" });
             }}
             className="inline-flex items-center gap-1.5 rounded-full bg-[#FF8C69] px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#F57C57] transition-colors"
           >
@@ -246,35 +253,53 @@ function ChapterWorkspaceContent({
         </div>
       </div>
 
-      {/* Mode A: Guided Route OR Mode B: Library Mode */}
-      {preferredMode === "guided" ? (
-        <RocketTrajectory
-          topics={chapter.topics}
-          completedTopicIds={completedTopicIds}
-          activeTopicId={activeTopic?.id ?? null}
-          onSelectTopic={(t) => handleSelectTopic(t, "notes")}
-          onOpenMasteryToolkit={() => {
-            setToolkitInitialTab("lmr");
-            setToolkitOpen(true);
-          }}
-        />
-      ) : (
-        <LibraryModeGrid
-          topics={chapter.topics}
-          completedTopicIds={completedTopicIds}
-          weakTopicIds={weakTopicIds}
-          activeTopicId={activeTopic?.id ?? null}
-          onSelectTopic={handleSelectTopic}
-        />
+      {/* Mode A: Guided Route OR Mode B: Library Mode (shown when no topic window is launched) */}
+      {!topicWindowOpen && (
+        preferredMode === "guided" ? (
+          <RocketTrajectory
+            topics={chapter.topics}
+            completedTopicIds={completedTopicIds}
+            activeTopicId={activeTopic?.id ?? null}
+            onSelectTopic={(t) => handleSelectTopic(t, "notes")}
+            onOpenMasteryToolkit={() => {
+              setToolkitInitialTab("lmr");
+              setToolkitOpen(true);
+            }}
+          />
+        ) : (
+          <LibraryModeGrid
+            topics={chapter.topics}
+            completedTopicIds={completedTopicIds}
+            weakTopicIds={weakTopicIds}
+            activeTopicId={activeTopic?.id ?? null}
+            onSelectTopic={handleSelectTopic}
+          />
+        )
       )}
 
-      {/* Active Topic Workspace */}
-      {activeTopic && (
+      {/* Independent Launched Topic Window */}
+      {topicWindowOpen && activeTopic && (
         <section
           id="topic-workspace"
           aria-label={`Topic workspace: ${activeTopic.title}`}
           className="rounded-[28px] bg-[#FAF6F0] border border-[#ECE4DA] p-5 sm:p-7 space-y-6"
         >
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#ECE4DA]">
+            <button
+              type="button"
+              onClick={() => {
+                setTopicWindowOpen(false);
+                setQuizInProgress(false);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full bg-white border border-[#ECE4DA] px-4 py-1.5 text-xs font-bold text-[#111827] hover:border-[#FF8C69]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Back to {preferredMode === "guided" ? "Mission Map" : "Topic Library"}</span>
+            </button>
+            <span className="text-xs font-bold text-[#6B7280]">
+              Stop {activeTopicIdx + 1} of {chapter.topics.length}
+            </span>
+          </div>
           {/* Topic Workspace Header */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
@@ -439,6 +464,42 @@ function ChapterWorkspaceContent({
               />
             </div>
           )}
+          {/* Previous / Next Topic Navigation Footer */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#ECE4DA]">
+            {prevTopic ? (
+              <button
+                type="button"
+                onClick={() => handleSelectTopic(prevTopic, "notes")}
+                className="inline-flex items-center gap-2 rounded-full bg-white border border-[#ECE4DA] px-4 py-2.5 text-xs font-bold text-[#111827] hover:border-[#FF8C69]"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Previous: {prevTopic.title}</span>
+              </button>
+            ) : (
+              <span />
+            )}
+
+            {nextTopic ? (
+              <button
+                type="button"
+                onClick={() => handleSelectTopic(nextTopic, "notes")}
+                className="inline-flex items-center gap-2 rounded-full bg-[#FF8C69] hover:bg-[#F57C57] px-5 py-2.5 text-xs font-extrabold text-white shadow-xs"
+              >
+                <span>Next: {nextTopic.title} →</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setTopicWindowOpen(false);
+                  setQuizInProgress(false);
+                }}
+                className="inline-flex items-center gap-2 rounded-full bg-[#111827] px-5 py-2.5 text-xs font-extrabold text-white"
+              >
+                <span>Finish &amp; Return to Map</span>
+              </button>
+            )}
+          </div>
         </section>
       )}
 
