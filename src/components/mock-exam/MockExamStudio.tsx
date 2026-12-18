@@ -47,6 +47,28 @@ export function MockExamStudio() {
   const [examHistory, setExamHistory] = useState<Array<Record<string, unknown>>>([]);
   const [generatedQuestions, setGeneratedQuestions] = useState<Array<Record<string, unknown>>>([]);
 
+  const availableChapters = useMemo(() => {
+    if (selectedBookId === "science-1") {
+      return SCIENCE1_CHAPTERS.filter((ch) => ch.topics.length > 0);
+    }
+    return dynamicChapters.length > 0
+      ? dynamicChapters
+      : SCIENCE1_CHAPTERS.filter((ch) => ch.topics.length > 0);
+  }, [selectedBookId, dynamicChapters]);
+
+  const [chapterId, setChapterId] = useState<string>(availableChapters[0]?.id ?? "");
+  const activeChapter: ScienceChapter = useMemo(
+    () => availableChapters.find((c) => c.id === chapterId) ?? availableChapters[0],
+    [availableChapters, chapterId]
+  );
+
+  const [topicId, setTopicId] = useState<string>(activeChapter?.topics[0]?.id ?? "");
+  const activeTopic: ScienceTopic = useMemo(
+    () =>
+      activeChapter?.topics.find((t) => t.id === topicId) ?? activeChapter?.topics[0],
+    [activeChapter, topicId]
+  );
+
   useEffect(() => {
     fetchBackendSubjects()
       .then((items) => {
@@ -59,10 +81,7 @@ export function MockExamStudio() {
   }, []);
 
   useEffect(() => {
-    if (selectedBookId === "science-1") {
-      setDynamicChapters([]);
-      return;
-    }
+    if (selectedBookId === "science-1") return;
     let active = true;
     fetchBookStructure(selectedBookId)
       .then((book) => {
@@ -86,28 +105,6 @@ export function MockExamStudio() {
       active = false;
     };
   }, [selectedBookId]);
-
-  const availableChapters = useMemo(() => {
-    if (selectedBookId === "science-1") {
-      return SCIENCE1_CHAPTERS.filter((ch) => ch.topics.length > 0);
-    }
-    return dynamicChapters.length > 0
-      ? dynamicChapters
-      : SCIENCE1_CHAPTERS.filter((ch) => ch.topics.length > 0);
-  }, [selectedBookId, dynamicChapters]);
-
-  const [chapterId, setChapterId] = useState<string>(availableChapters[0]?.id ?? "");
-  const activeChapter: ScienceChapter = useMemo(
-    () => availableChapters.find((c) => c.id === chapterId) ?? availableChapters[0],
-    [availableChapters, chapterId]
-  );
-
-  const [topicId, setTopicId] = useState<string>(activeChapter?.topics[0]?.id ?? "");
-  const activeTopic: ScienceTopic = useMemo(
-    () =>
-      activeChapter?.topics.find((t) => t.id === topicId) ?? activeChapter?.topics[0],
-    [activeChapter, topicId]
-  );
 
   const [mode, setMode] = useState<ExamMode>("mcq");
   const [examPhase, setExamPhase] = useState<"setup" | "generating" | "active">("setup");

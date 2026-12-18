@@ -44,6 +44,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       data-theme="warm"
       data-dyslexia="on"
       data-dyslexia-font="lexend"
+      data-scroll-behavior="smooth"
       className={`${plusJakartaSans.variable} ${lexend.variable} ${atkinson.variable} h-full antialiased`}
     >
       <body className="min-h-full">

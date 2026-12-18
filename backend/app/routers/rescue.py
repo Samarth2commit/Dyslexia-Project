@@ -4,8 +4,10 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
+
+from app.rate_limit import limiter
 
 from app.routers.progress import get_student_progress
 from app.services.state_store import list_records, upsert_record
@@ -28,7 +30,8 @@ class RescueApplyRequest(BaseModel):
 
 
 @router.post("/generate")
-def generate_rescue_plan(req: RescueGenerateRequest) -> dict[str, Any]:
+@limiter.limit("10/minute")
+def generate_rescue_plan(request: Request, req: RescueGenerateRequest) -> dict[str, Any]:
     prog = get_student_progress(req.student_id)
     done_chapters = set(prog.get("completed_chapters", []))
     books = list_book_records()

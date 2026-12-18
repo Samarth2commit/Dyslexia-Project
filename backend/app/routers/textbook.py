@@ -5,9 +5,10 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, Request, UploadFile
 
 from app.config import settings
+from app.rate_limit import limiter
 from app.schemas import (
     AskRequest,
     AskResponse,
@@ -36,7 +37,8 @@ from app.services.vector_store import index_chunks, query_similar_chunks
 router = APIRouter(prefix="/api/textbook", tags=["textbook"])
 
 
-MAX_PDF_BYTES = 25 * 1024 * 1024  # 25 MB safety limit to protect memory & token budgets
+MAX_PDF_BYTES = 15 * 1024 * 1024  # 15 MB safety limit
+MAX_PDF_PAGES = 60
 
 
 def _slugify(value: str) -> str:
@@ -70,7 +72,9 @@ def _infer_document_context(pages: list[Any], provided_grade: str, provided_boar
 
 
 @router.post("/upload", response_model=UploadResponse)
+@limiter.limit("5/minute")
 async def upload_textbook(
+    request: Request,
     file: UploadFile = File(...),
     subject_name: str = Form(...),
     grade: str = Form("Auto"),
@@ -86,7 +90,7 @@ async def upload_textbook(
     if len(content) > MAX_PDF_BYTES:
         raise HTTPException(
             status_code=413,
-            detail="PDF exceeds the 25 MB safety limit. Please upload a smaller or split PDF.",
+            detail="PDF exceeds the 15 MB safety limit. Please upload a smaller or split PDF.",
         )
     if not content.startswith(b"%PDF-"):
         raise HTTPException(
@@ -99,6 +103,12 @@ async def upload_textbook(
     dest_path.write_bytes(content)
 
     pages = extract_pdf_pages(dest_path)
+    if len(pages) > MAX_PDF_PAGES:
+        dest_path.unlink(missing_ok=True)
+        raise HTTPException(
+            status_code=400,
+            detail=f"PDF exceeds the {MAX_PDF_PAGES}-page limit ({len(pages)} pages detected). Please upload a smaller chapter/section.",
+        )
     total_chars = sum(len((p.text or "").strip()) for p in pages)
     if not pages or total_chars < 80:
         dest_path.unlink(missing_ok=True)
@@ -110,7 +120,6 @@ async def upload_textbook(
     inferred_grade, inferred_board = _infer_document_context(pages, grade, board)
     detected_chapters = detect_chapters(dest_path, pages)
     chunks = chunk_pages(book_id, pages, detected_chapters)
-    index_chunks(book_id, chunks)
 
     record: dict[str, Any] = {
         "book_id": book_id,
@@ -124,6 +133,7 @@ async def upload_textbook(
         "chapters": [],
     }
     save_book_record(record)
+    index_chunks(book_id, chunks)
     save_job_status(
         JobStatusResponse(
             book_id=book_id,
@@ -146,7 +156,9 @@ async def upload_textbook(
 
 
 @router.post("/{book_id}/process", response_model=JobStatusResponse)
+@limiter.limit("5/minute")
 def process_textbook(
+    request: Request,
     book_id: str,
     req: ProcessRequest,
     background_tasks: BackgroundTasks,

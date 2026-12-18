@@ -6,10 +6,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal, Optional
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
 from app.config import settings
+from app.rate_limit import limiter
 from app.services.llm_engine import (
     RateLimitPausedError,
     _call_gemini_text,
@@ -28,7 +29,7 @@ class ChatHistoryItem(BaseModel):
 
 
 class CompanionAskRequest(BaseModel):
-    question: str
+    question: str = Field(..., min_length=1, max_length=1000)
     book_id: str = "science-1"
     chapter_number: Optional[int] = None
     topic_id: Optional[str] = None
@@ -68,7 +69,8 @@ class CompanionFeedbackRequest(BaseModel):
 
 
 @router.post("/ask", response_model=CompanionAskResponse)
-def ask_companion(req: CompanionAskRequest) -> CompanionAskResponse:
+@limiter.limit("15/minute")
+def ask_companion(request: Request, req: CompanionAskRequest) -> CompanionAskResponse:
     # 1. Semantic query expansion using active topic/chapter context
     expanded_query = req.question
     if req.topic_title:

@@ -86,7 +86,10 @@ export function AdaptiveReader({
   const playWithTtsOrFallback = (text: string, onEnd: () => void) => {
     generateBackendTts({ text, rate: "-10%" })
       .then((res) => {
-        const audio = new Audio(`${BACKEND_URL}${res.audio_url}`);
+        const audioSrc = res.audio_url.startsWith("http")
+          ? res.audio_url
+          : `${BACKEND_URL}${res.audio_url}`;
+        const audio = new Audio(audioSrc);
         audioRef.current = audio;
         audio.onended = onEnd;
         audio.onerror = onEnd;

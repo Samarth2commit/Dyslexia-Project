@@ -125,6 +125,8 @@ def test_subjects_and_library_endpoints() -> None:
 
 
 def test_tts_generate_and_audio_serve() -> None:
+    import httpx
+
     res = client.post(
         "/api/tts/generate",
         json={"text": "Gravitation pulls every object toward the centre of the Earth.", "rate": "-10%"},
@@ -132,7 +134,10 @@ def test_tts_generate_and_audio_serve() -> None:
     assert res.status_code == 200
     data = res.json()
     assert data["audio_url"].endswith(".mp3")
-    audio_res = client.get(data["audio_url"])
+    if data["audio_url"].startswith("http"):
+        audio_res = httpx.get(data["audio_url"], timeout=15)
+    else:
+        audio_res = client.get(data["audio_url"])
     assert audio_res.status_code == 200
     assert "audio/mpeg" in audio_res.headers.get("content-type", "")
     assert len(audio_res.content) > 500
@@ -161,3 +166,19 @@ def test_settings_get_and_put() -> None:
     assert put_res.status_code == 200
     updated = put_res.json()
     assert updated["reading_speed"] == 0.85
+
+
+def test_reject_invalid_non_pdf_upload() -> None:
+    res = client.post(
+        "/api/textbook/upload",
+        files={"file": ("not_a_pdf.txt", b"hello world", "text/plain")},
+        data={"subject_name": "Invalid Test"},
+    )
+    assert res.status_code == 400
+
+    fake_pdf = client.post(
+        "/api/textbook/upload",
+        files={"file": ("fake.pdf", b"NOT_A_PDF_HEADER", "application/pdf")},
+        data={"subject_name": "Fake PDF Test"},
+    )
+    assert fake_pdf.status_code == 400

@@ -2,14 +2,17 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 
 from app.config import settings
+from app.rate_limit import limiter
 from app.services.llm_engine import _call_gemini_text, _extract_json_object
 from app.services.storage import load_book_record
+from app.services.supabase_client import get_supabase_client
 from app.services.vector_store import query_similar_chunks
 
 router = APIRouter(prefix="/api/study", tags=["study-adaptive"])
@@ -29,21 +32,75 @@ def _resolve_chapter(book_id: str, chapter_id: str) -> tuple[int, str]:
     return chap_num, f"Chapter {chap_num}"
 
 
-def _cache_file(kind: str, book_id: str, chapter_number: int) -> Path:
+def _cache_key(kind: str, book_id: str, chapter_number: int) -> str:
     safe_book = re.sub(r"[^a-zA-Z0-9_-]", "", book_id)
-    return settings.CACHE_DIR / f"{kind}_{safe_book}_ch{chapter_number}.json"
+    return f"{kind}_{safe_book}_ch{chapter_number}"
+
+
+def _cache_file(kind: str, book_id: str, chapter_number: int) -> Path:
+    return settings.CACHE_DIR / f"{_cache_key(kind, book_id, chapter_number)}.json"
+
+
+def _read_study_cache(kind: str, book_id: str, chapter_number: int) -> dict[str, Any] | None:
+    key = _cache_key(kind, book_id, chapter_number)
+    sb = get_supabase_client()
+    if sb is not None:
+        try:
+            res = sb.table("study_cache").select("payload").eq("cache_key", key).limit(1).execute()
+            if res.data and isinstance(res.data[0].get("payload"), dict):
+                return res.data[0]["payload"]
+        except Exception:
+            pass
+    cpath = _cache_file(kind, book_id, chapter_number)
+    if cpath.exists():
+        try:
+            payload = json.loads(cpath.read_text(encoding="utf-8"))
+            if sb is not None and isinstance(payload, dict):
+                try:
+                    sb.table("study_cache").upsert(
+                        {
+                            "cache_key": key,
+                            "payload": payload,
+                            "updated_at": datetime.now(timezone.utc).isoformat(),
+                        },
+                        on_conflict="cache_key",
+                    ).execute()
+                except Exception:
+                    pass
+            return payload
+        except Exception:
+            pass
+    return None
+
+
+def _write_study_cache(kind: str, book_id: str, chapter_number: int, payload: dict[str, Any]) -> None:
+    key = _cache_key(kind, book_id, chapter_number)
+    _cache_file(kind, book_id, chapter_number).write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    sb = get_supabase_client()
+    if sb is not None:
+        try:
+            sb.table("study_cache").upsert(
+                {
+                    "cache_key": key,
+                    "payload": payload,
+                    "updated_at": datetime.now(timezone.utc).isoformat(),
+                },
+                on_conflict="cache_key",
+            ).execute()
+        except Exception:
+            pass
 
 
 @router.post("/{book_id}/chapters/{chapter_id}/adapt")
-def adapt_chapter_reading(book_id: str, chapter_id: str) -> dict[str, Any]:
+@limiter.limit("15/minute")
+def adapt_chapter_reading(request: Request, book_id: str, chapter_id: str) -> dict[str, Any]:
     """Return dyslexia-friendly chunked paragraphs, key terms, and 3-point summary."""
     chap_num, chap_title = _resolve_chapter(book_id, chapter_id)
-    cpath = _cache_file("adapt", book_id, chap_num)
-    if cpath.exists():
-        try:
-            return json.loads(cpath.read_text(encoding="utf-8"))
-        except Exception:
-            pass
+    cached = _read_study_cache("adapt", book_id, chap_num)
+    if cached is not None:
+        return cached
 
     hits = query_similar_chunks(
         book_id=book_id,
@@ -131,20 +188,18 @@ Provide 3 chunks, 4 key_terms, and 3 revision_summary points.
             "grounded": len(hits) > 0,
         }
 
-    cpath.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    _write_study_cache("adapt", book_id, chap_num, result)
     return result
 
 
 @router.get("/{book_id}/chapters/{chapter_id}/visuals")
-def get_chapter_visuals(book_id: str, chapter_id: str) -> dict[str, Any]:
+@limiter.limit("15/minute")
+def get_chapter_visuals(request: Request, book_id: str, chapter_id: str) -> dict[str, Any]:
     """Generate and cache a structured interactive diagram/step-animation payload."""
     chap_num, chap_title = _resolve_chapter(book_id, chapter_id)
-    vpath = _cache_file("visuals", book_id, chap_num)
-    if vpath.exists():
-        try:
-            return json.loads(vpath.read_text(encoding="utf-8"))
-        except Exception:
-            pass
+    cached = _read_study_cache("visuals", book_id, chap_num)
+    if cached is not None:
+        return cached
 
     hits = query_similar_chunks(
         book_id=book_id,
@@ -203,5 +258,5 @@ Provide 4 clear steps.
             "grounded": len(hits) > 0,
         }
 
-    vpath.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    _write_study_cache("visuals", book_id, chap_num, payload)
     return payload

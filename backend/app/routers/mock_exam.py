@@ -4,8 +4,10 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Literal, Optional
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
+
+from app.rate_limit import limiter
 
 from app.services.pyq_and_videos import get_pyqs_for_book
 from app.services.state_store import list_records, upsert_record
@@ -32,7 +34,8 @@ class MockExamSubmitRequest(BaseModel):
 
 
 @router.post("/generate")
-def generate_mock_exam(req: MockExamGenerateRequest) -> dict[str, Any]:
+@limiter.limit("10/minute")
+def generate_mock_exam(request: Request, req: MockExamGenerateRequest) -> dict[str, Any]:
     record = load_book_record(req.book_id)
     subject_name = record.get("subject_name", req.book_id) if record else req.book_id
     questions: list[dict[str, Any]] = []

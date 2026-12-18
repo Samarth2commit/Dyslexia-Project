@@ -106,18 +106,19 @@ export function WellbeingMirror() {
 
   const [quoteIdx, setQuoteIdx] = useState(0);
   const [kindChecks, setKindChecks] = useState<Record<string, boolean>>({});
-  const [journalText, setJournalText] = useState<string>(() => {
-    if (typeof window === "undefined") return "";
-    try {
-      return window.localStorage.getItem(JOURNAL_STORAGE_KEY) || "";
-    } catch {
-      return "";
-    }
-  });
+  const [journalText, setJournalText] = useState<string>("");
   const [journalSaved, setJournalSaved] = useState(false);
   const [aiAdvice, setAiAdvice] = useState<string | null>(null);
 
   useEffect(() => {
+    let localNote = "";
+    try {
+      localNote = window.localStorage.getItem(JOURNAL_STORAGE_KEY) || "";
+      if (localNote) setJournalText(localNote);
+    } catch {
+      // ignore
+    }
+
     fetchBackendWellbeingCheckins()
       .then((rows) => {
         if (!rows || rows.length === 0) return;
@@ -125,7 +126,7 @@ export function WellbeingMirror() {
         if (typeof latest.ai_advice === "string" && latest.ai_advice) {
           setAiAdvice(latest.ai_advice);
         }
-        if (typeof latest.note === "string" && latest.note && !journalText) {
+        if (typeof latest.note === "string" && latest.note && !localNote) {
           setJournalText(latest.note);
         }
       })
