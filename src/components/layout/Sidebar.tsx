@@ -5,10 +5,11 @@ import { usePathname } from "next/navigation";
 import {
   BookOpen,
   Calendar,
-  BarChart3,
   Clock,
   FileUp,
+  Heart,
   Home,
+  LifeBuoy,
   LogOut,
   Settings,
   GraduationCap,
@@ -26,8 +27,9 @@ const PRIMARY_NAV: NavItem[] = [
   { href: "/study", label: "Study Subjects", icon: BookOpen, isRoute: true },
   { href: "/ingest", label: "Upload Textbook", icon: FileUp, isRoute: true },
   { href: "/calendar", label: "Calendar & Planner", icon: Calendar, isRoute: true },
-  { label: "Learning Progress", icon: BarChart3 },
-  { label: "Focus Timer", icon: Clock },
+  { href: "/focus", label: "Focus Studio", icon: Clock, isRoute: true },
+  { href: "/wellbeing", label: "Well-being Mirror", icon: Heart, isRoute: true },
+  { href: "/rescue", label: "Rescue My Plan", icon: LifeBuoy, isRoute: true },
 ];
 
 export function Sidebar() {
