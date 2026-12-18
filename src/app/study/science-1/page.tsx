@@ -1,0 +1,136 @@
+"use client";
+
+import Link from "next/link";
+import { ArrowLeft, ArrowUpRight, BookOpen, CheckCircle2, Rocket } from "lucide-react";
+import { SCIENCE1_CHAPTERS } from "@/data/science1-data";
+import { useScience1Progress } from "@/hooks/useScience1Progress";
+
+export default function Science1DashboardPage() {
+  const { getChapterStats, quizScores } = useScience1Progress();
+
+  const allTopicIds = SCIENCE1_CHAPTERS.flatMap((ch) =>
+    ch.topics.map((t) => t.id)
+  );
+  const overall = getChapterStats(allTopicIds);
+
+  return (
+    <main className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10 py-6 lg:py-9 space-y-8">
+      {/* Back Breadcrumb + Subject Header */}
+      <div className="space-y-4">
+        <Link
+          href="/study"
+          className="inline-flex items-center gap-2 rounded-full bg-white border border-[#ECE4DA] px-4 py-2 text-xs font-bold text-[#374151] hover:text-[#111827] hover:shadow-xs transition-all"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          <span>Back to Study Subjects</span>
+        </Link>
+
+        <header className="rounded-3xl bg-gradient-to-br from-[#DCEEFB] via-[#E8F4FD] to-[#F3F9FE] p-6 sm:p-8 shadow-[0_4px_20px_rgba(0,0,0,0.03)] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+          <div className="space-y-2 max-w-2xl">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#1E5F8F]">
+              <BookOpen className="h-3.5 w-3.5" />
+              Std 10 Maharashtra State Board (Balbharati)
+            </span>
+            <h1 className="text-2xl sm:text-[32px] font-bold tracking-tight text-[#111827] leading-tight">
+              Science and Technology Part 1
+            </h1>
+            <p className="text-sm sm:text-[15px] font-medium text-[#374151] leading-[1.6]">
+              Dyslexia-friendly adaptive notes, tricky-word pop-outs, animated textbook diagrams, interactive simulations, and guided rocket missions.
+            </p>
+          </div>
+
+          <div className="rounded-2xl bg-white/80 backdrop-blur-xs p-5 min-w-[230px] space-y-2">
+            <div className="flex items-center justify-between text-xs font-bold text-[#4B5563]">
+              <span>OVERALL PROGRESS</span>
+              <span className="text-[#111827]">{overall.percentage}%</span>
+            </div>
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#DCEEFB]">
+              <div
+                style={{ width: `${overall.percentage}%` }}
+                className="h-full rounded-full bg-[#2563EB] transition-all duration-300"
+              />
+            </div>
+            <p className="text-xs font-semibold text-[#4B5563]">
+              {overall.completed} of {overall.total} topics mastered
+            </p>
+          </div>
+        </header>
+      </div>
+
+      {/* 10 Official Textbook Chapters Grid */}
+      <section aria-label="Science Part 1 Chapters" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        {SCIENCE1_CHAPTERS.map((chapter) => {
+          const topicIds = chapter.topics.map((t) => t.id);
+          const stats = getChapterStats(topicIds);
+          const quiz = quizScores[chapter.id];
+
+          return (
+            <Link
+              key={chapter.id}
+              href={`/study/science-1/${chapter.id}`}
+              className="group rounded-[26px] bg-white border border-[#F0E8E0] p-6 shadow-[0_4px_20px_rgba(0,0,0,0.03)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_10px_28px_rgba(0,0,0,0.06)] flex flex-col justify-between min-h-[210px]"
+            >
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    style={{ backgroundColor: chapter.accentBg }}
+                    className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold text-[#111827]"
+                  >
+                    Chapter {chapter.number}
+                  </span>
+
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FAF8F5] text-[#111827] group-hover:bg-[#FF8C69] group-hover:text-white transition-colors">
+                    <ArrowUpRight className="h-4 w-4" />
+                  </span>
+                </div>
+
+                <div>
+                  <h2 className="text-lg sm:text-xl font-bold text-[#111827] leading-snug">
+                    {chapter.title}
+                  </h2>
+                  <p className="mt-1 text-xs sm:text-sm font-medium text-[#6B7280] leading-[1.5]">
+                    {chapter.subtitle}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-5 space-y-2">
+                {chapter.isStub ? (
+                  <span className="inline-block rounded-full bg-[#F3F4F6] px-3 py-1 text-xs font-bold text-[#6B7280]">
+                    Syllabus Preview Ready
+                  </span>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between text-xs font-bold text-[#374151]">
+                      <span className="inline-flex items-center gap-1">
+                        {stats.percentage === 100 ? (
+                          <CheckCircle2 className="h-3.5 w-3.5 text-[#2E8B57]" />
+                        ) : (
+                          <Rocket className="h-3.5 w-3.5 text-[#FF8C69]" />
+                        )}
+                        {stats.completed}/{stats.total} topics
+                      </span>
+                      <span>
+                        {quiz ? `Quiz: ${quiz.score}/${quiz.total} • ` : ""}
+                        {stats.percentage}%
+                      </span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-[#F3ECE6]">
+                      <div
+                        style={{
+                          width: `${stats.percentage}%`,
+                          backgroundColor: chapter.accentFill,
+                        }}
+                        className="h-full rounded-full transition-all duration-300"
+                      />
+                    </div>
+                  </>
+                )}
+              </div>
+            </Link>
+          );
+        })}
+      </section>
+    </main>
+  );
+}

@@ -1,0 +1,237 @@
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Literal, Optional
+
+from fastapi import APIRouter
+from pydantic import BaseModel, Field
+
+from app.config import settings
+from app.services.llm_engine import (
+    RateLimitPausedError,
+    _call_gemini_text,
+    _extract_json_object,
+)
+from app.services.storage import list_book_records
+from app.services.vector_store import query_similar_chunks
+
+router = APIRouter(prefix="/api/companion", tags=["companion"])
+
+
+class ChatHistoryItem(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str
+
+
+class CompanionAskRequest(BaseModel):
+    question: str
+    book_id: str = "science-1"
+    chapter_number: Optional[int] = None
+    topic_id: Optional[str] = None
+    topic_title: Optional[str] = None
+    scope: Literal["topic", "chapter", "all_books"] = "chapter"
+    mode: Literal["simple", "in_depth"] = "simple"
+    chat_history: list[ChatHistoryItem] = Field(default_factory=list)
+
+
+class FormulaBlock(BaseModel):
+    equation: str
+    meaning: str
+
+
+class CompanionCitation(BaseModel):
+    book: str
+    chapter: int
+    page: int
+    section: str
+
+
+class CompanionAskResponse(BaseModel):
+    answer: str
+    analogy: str = ""
+    formula_block: Optional[FormulaBlock] = None
+    mascot_mood: Literal["explaining", "celebrating", "encouraging"] = "explaining"
+    citations: list[CompanionCitation] = Field(default_factory=list)
+    follow_up_questions: list[str] = Field(default_factory=list)
+    offline_fallback: bool = False
+
+
+class CompanionFeedbackRequest(BaseModel):
+    message_id: str
+    rating: Literal["up", "down"]
+    comment: Optional[str] = None
+
+
+@router.post("/ask", response_model=CompanionAskResponse)
+def ask_companion(req: CompanionAskRequest) -> CompanionAskResponse:
+    # 1. Semantic query expansion using active topic/chapter context
+    expanded_query = req.question
+    if req.topic_title:
+        expanded_query = f"{req.topic_title}: {req.question}"
+    elif req.chapter_number:
+        expanded_query = f"Chapter {req.chapter_number}: {req.question}"
+
+    chapter_filter = (
+        req.chapter_number if req.scope in ("topic", "chapter") else None
+    )
+
+    retrieved: list[dict] = []
+    if req.scope == "all_books":
+        for book in list_book_records()[:5]:
+            hits = query_similar_chunks(
+                book_id=book.book_id,
+                query=expanded_query,
+                top_k=3,
+                chapter_number=None,
+            )
+            for h in hits:
+                h["book_label"] = book.subject_name
+            retrieved.extend(hits)
+        retrieved.sort(key=lambda x: x.get("similarity", 0.0), reverse=True)
+        retrieved = retrieved[:6]
+    else:
+        hits = query_similar_chunks(
+            book_id=req.book_id,
+            query=expanded_query,
+            top_k=5,
+            chapter_number=chapter_filter,
+        )
+        for h in hits:
+            h["book_label"] = req.book_id
+        retrieved = hits
+
+    citations = [
+        CompanionCitation(
+            book=str(h.get("book_label", req.book_id)),
+            chapter=int(h.get("chapter_number", req.chapter_number or 1)),
+            page=int(h.get("page_number", 1)),
+            section=str(h.get("topic_title", "Textbook Section")),
+        )
+        for h in retrieved[:4]
+    ]
+
+    if not retrieved or not settings.GEMINI_API_KEY:
+        top_excerpt = (
+            retrieved[0]["content"][:360].strip()
+            if retrieved
+            else "I am ready to help! This question can also be answered using the built-in Balbharati notes."
+        )
+        return CompanionAskResponse(
+            answer=top_excerpt,
+            analogy="Think of it step by step—each small idea builds on the previous one.",
+            mascot_mood="encouraging",
+            citations=citations,
+            follow_up_questions=[
+                "Explain this in super simple words",
+                "Give me an everyday analogy",
+                "What Board exam questions come from here?",
+            ],
+            offline_fallback=True,
+        )
+
+    context_text = "\n\n".join(
+        f"[Book: {c.get('book_label', req.book_id)}, Ch {c.get('chapter_number')}, Page {c.get('page_number')}, Section: {c.get('topic_title')}]\n{c.get('content')}"
+        for c in retrieved
+    )
+    history_text = "\n".join(
+        f"{m.role.upper()}: {m.content}" for m in req.chat_history[-4:]
+    )
+
+    mode_instruction = (
+        "SIMPLE MODE (for slow learners & dyslexic students): Use short 2-line paragraphs, zero unnecessary jargon, and a warm everyday analogy."
+        if req.mode == "simple"
+        else "FULL DEPTH MODE: Give the complete Balbharati textbook explanation including laws, derivations, formulas, SI units, and SSC Board marking points."
+    )
+
+    prompt = f"""You are Sparky, a kind, patient, encouraging older-friend AI study companion for a 10th Standard Maharashtra State Board (SSC / Balbharati) student.
+Answer STRICTLY using the retrieved Balbharati textbook chunks below. Never hallucinate facts not in the chunks. If the answer isn't in the chunks, warmly say so and connect it back to what IS in the chapter.
+{mode_instruction}
+
+RECENT CHAT:
+{history_text}
+
+RETRIEVED TEXTBOOK CHUNKS:
+{context_text}
+
+STUDENT QUESTION:
+{req.question}
+
+Return ONLY valid JSON:
+{{
+  "answer": "clear dyslexia-friendly answer citing page numbers naturally",
+  "analogy": "one simple everyday analogy tailored to an Indian 10th-grade student",
+  "formula_block": {{"equation": "optional formula or empty", "meaning": "symbol legend"}} or null,
+  "mascot_mood": "explaining",
+  "follow_up_questions": ["follow-up 1", "follow-up 2", "follow-up 3"]
+}}
+"""
+    try:
+        raw = _call_gemini_text(prompt, delay_seconds=1.5, response_mime_type="application/json")
+        parsed = _extract_json_object(raw)
+        fb = parsed.get("formula_block")
+        formula_obj = (
+            FormulaBlock(
+                equation=str(fb.get("equation", "")),
+                meaning=str(fb.get("meaning", "")),
+            )
+            if isinstance(fb, dict) and fb.get("equation")
+            else None
+        )
+        mood = parsed.get("mascot_mood", "explaining")
+        if mood not in ("explaining", "celebrating", "encouraging"):
+            mood = "explaining"
+
+        return CompanionAskResponse(
+            answer=str(parsed.get("answer", "")),
+            analogy=str(parsed.get("analogy", "")),
+            formula_block=formula_obj,
+            mascot_mood=mood,
+            citations=citations,
+            follow_up_questions=[
+                str(q) for q in parsed.get("follow_up_questions", [])[:3]
+            ]
+            or [
+                "Give a simpler example",
+                "Test me with 1 MCQ",
+                "Explain the formula",
+            ],
+            offline_fallback=False,
+        )
+    except (RateLimitPausedError, Exception):
+        return CompanionAskResponse(
+            answer=retrieved[0]["content"][:400].strip(),
+            analogy="Rate limit cooldown — showing the closest Balbharati textbook passage directly.",
+            mascot_mood="encouraging",
+            citations=citations,
+            follow_up_questions=[
+                "Explain this in super simple words",
+                "Give me an everyday analogy",
+                "Test me with 1 MCQ",
+            ],
+            offline_fallback=True,
+        )
+
+
+@router.post("/feedback")
+def submit_companion_feedback(req: CompanionFeedbackRequest) -> dict[str, str]:
+    fb_path: Path = settings.DATA_DIR / "companion_feedback.json"
+    existing: list[dict] = []
+    if fb_path.exists():
+        try:
+            existing = json.loads(fb_path.read_text(encoding="utf-8"))
+        except Exception:
+            existing = []
+    existing.append(
+        {
+            "message_id": req.message_id,
+            "rating": req.rating,
+            "comment": req.comment,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+    )
+    fb_path.write_text(
+        json.dumps(existing, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    return {"status": "recorded", "message_id": req.message_id}

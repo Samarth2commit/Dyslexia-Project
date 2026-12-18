@@ -1,0 +1,121 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Volume2, VolumeX } from "lucide-react";
+import { PlannerSetupDrawer } from "@/components/planner/PlannerSetupDrawer";
+import { PlannerTimeline } from "@/components/planner/PlannerTimeline";
+import { AlarmModal } from "@/components/planner/AlarmModal";
+import { usePlannerAlarms } from "@/hooks/usePlannerAlarms";
+import { DEFAULT_PLANNER_CONFIG, DEFAULT_SCHEDULE, PLANNER_CONFIG_KEY, PLANNER_SCHEDULE_KEY, generateBalancedSchedule, durationMinutes } from "@/lib/plannerEngine";
+import { PlannerConfig, ScheduleBlock } from "@/types/planner";
+
+function minutesLabel(minutes: number) {
+  const hours = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  return `${hours ? `${hours}h` : ""}${hours && mins ? " " : ""}${mins ? `${mins}m` : ""}` || "0m";
+}
+
+export default function PlannerPage() {
+  const [blocks, setBlocks] = useState<ScheduleBlock[]>(DEFAULT_SCHEDULE);
+  const [config, setConfig] = useState<PlannerConfig>(DEFAULT_PLANNER_CONFIG);
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    window.queueMicrotask(() => {
+      try {
+        const savedBlocks = localStorage.getItem(PLANNER_SCHEDULE_KEY);
+        const savedConfig = localStorage.getItem(PLANNER_CONFIG_KEY);
+        if (savedBlocks) setBlocks(JSON.parse(savedBlocks));
+        if (savedConfig) setConfig(JSON.parse(savedConfig));
+      } catch {}
+      setHydrated(true);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    localStorage.setItem(PLANNER_SCHEDULE_KEY, JSON.stringify(blocks));
+    window.dispatchEvent(new Event("planner-schedule-updated"));
+  }, [blocks, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    localStorage.setItem(PLANNER_CONFIG_KEY, JSON.stringify(config));
+  }, [config, hydrated]);
+
+  const alarm = usePlannerAlarms(blocks, muted);
+  const durations = (category: string) => blocks.filter((b) => b.category === category).reduce((sum, b) => sum + durationMinutes(b.start, b.end), 0);
+  const studyMinutes = durations("Study");
+  const wellbeingMinutes = durations("Well-being");
+  const sportsMinutes = durations("Sports & Social");
+  const sleepMinutes = durations("Rest");
+  const doneCount = blocks.filter((b) => b.done).length;
+  const progress = blocks.length ? Math.round((doneCount / blocks.length) * 100) : 0;
+
+  const warnings: string[] = [];
+  if (sleepMinutes < 420) warnings.push("This plan protects less than 7 hours of sleep. Consider shifting a fixed commitment earlier.");
+  if (durations("Sports & Social") + durations("Break") < 60) warnings.push("There is little sport or break time. A short movement or rest block can help.");
+
+  const saveConfig = (next: PlannerConfig) => {
+    setConfig(next);
+    setBlocks(generateBalancedSchedule(next));
+  };
+
+  const reset = () => {
+    setConfig(DEFAULT_PLANNER_CONFIG);
+    setBlocks(DEFAULT_SCHEDULE.map((b) => ({ ...b })));
+  };
+
+  return (
+    <main className="mx-auto max-w-[1180px] px-4 py-6 sm:px-6 lg:px-8">
+      <PlannerSetupDrawer open={setupOpen} config={config} onClose={() => setSetupOpen(false)} onSave={saveConfig} />
+      <AlarmModal alarm={alarm.activeAlarm} onSnooze={alarm.snooze} onDismiss={alarm.dismiss} />
+
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-sm font-bold text-[#D56F50]">Today&apos;s balanced plan</p>
+          <h1 className="text-3xl font-bold tracking-tight">Smart Day Planner</h1>
+          <p className="mt-1 text-sm text-[#6B7280]">Small steps, clear reminders, and room to breathe.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={alarm.enableReminders} className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold shadow-sm">Enable Reminders</button>
+          <button onClick={alarm.testAlarm} className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold shadow-sm">Test Alarm</button>
+          <button onClick={() => setMuted((value) => !value)} className="rounded-xl bg-white p-2.5 shadow-sm" aria-label={muted ? "Unmute alarms" : "Mute alarms"}>{muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}</button>
+          <button onClick={() => setSetupOpen(true)} className="rounded-xl bg-[#FF8C69] px-4 py-2.5 text-sm font-bold text-white">Customize My Schedule</button>
+        </div>
+      </header>
+
+      {warnings.map((warning) => <div key={warning} className="mt-5 rounded-2xl border border-[#F2D39A] bg-[#FFF6D8] px-4 py-3 text-sm font-medium text-[#7C5910]">⚠ {warning}</div>)}
+
+      <section className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          ["Mint", "Study", minutesLabel(studyMinutes), "bg-[#EAF8F1]"],
+          ["Lavender", "Well-being & Yoga", minutesLabel(wellbeingMinutes), "bg-[#F1ECFF]"],
+          ["Coral / Peach", "Sports & Social", minutesLabel(sportsMinutes), "bg-[#FFE8DF]"],
+          ["Soft Sky", "Sleep Protected", minutesLabel(sleepMinutes), "bg-[#EAF3FF]"],
+        ].map(([accent, label, value, color]) => (
+          <div key={label} className={`rounded-3xl ${color} p-5`}>
+            <p className="text-xs font-bold text-[#6B7280]">{accent}</p>
+            <p className="mt-3 text-2xl font-bold">{value}</p>
+            <p className="mt-1 text-sm font-semibold">{label}</p>
+          </div>
+        ))}
+      </section>
+
+      <section className="mt-6 rounded-3xl bg-white p-5">
+        <div className="flex items-center justify-between text-sm"><span className="font-bold">Daily completion</span><span>{progress}%</span></div>
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#F1ECE8]"><div className="h-full rounded-full bg-[#FF8C69] transition-all" style={{ width: `${progress}%` }} /></div>
+      </section>
+
+      <div className="mt-6 flex justify-end gap-3">
+        <button onClick={reset} className="rounded-xl bg-white px-4 py-2 text-sm font-bold">Reset to Default Example</button>
+      </div>
+      <section className="mt-4">
+        <PlannerTimeline blocks={blocks} onChange={setBlocks} />
+      </section>
+    </main>
+  );
+}
+
