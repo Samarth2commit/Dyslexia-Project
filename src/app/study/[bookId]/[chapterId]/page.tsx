@@ -29,6 +29,7 @@ import { SolvedExampleCard } from "@/components/science/SolvedExampleCard";
 import { MasteryToolkit } from "@/components/science/MasteryToolkit";
 import { TopicVideoPlayer } from "@/components/science/TopicVideoPlayer";
 import { RagTutorDrawer } from "@/components/ingest/RagTutorDrawer";
+import { buildChapterForStaticSubject } from "@/lib/chapterStudyBuilder";
 
 type WorkspaceTab = "notes" | "examples" | "videos";
 
@@ -38,10 +39,15 @@ function DynamicChapterWorkspaceContent({
   params: Promise<{ bookId: string; chapterId: string }>;
 }) {
   const { bookId, chapterId } = use(params);
+  const staticChapter = useMemo(
+    () => buildChapterForStaticSubject(bookId, chapterId),
+    [bookId, chapterId]
+  );
   const [book, setBook] = useState<BackendBookStructure | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (staticChapter) return;
     let active = true;
     fetchBookStructure(bookId)
       .then((data) => {
@@ -54,7 +60,7 @@ function DynamicChapterWorkspaceContent({
     return () => {
       active = false;
     };
-  }, [bookId]);
+  }, [bookId, staticChapter]);
 
   const rawChapter = useMemo(
     () => book?.chapters.find((c) => c.id === chapterId) ?? null,
@@ -62,8 +68,8 @@ function DynamicChapterWorkspaceContent({
   );
 
   const chapter: ScienceChapter | null = useMemo(
-    () => (rawChapter ? adaptBackendChapter(rawChapter) : null),
-    [rawChapter]
+    () => staticChapter ?? (rawChapter ? adaptBackendChapter(rawChapter) : null),
+    [staticChapter, rawChapter]
   );
 
   const glossaryMap = useMemo(

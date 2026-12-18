@@ -16,6 +16,8 @@ import {
   Clock,
   Award,
   ChevronRight,
+  Loader2,
+  ArrowLeft,
 } from "lucide-react";
 import { SCIENCE1_CHAPTERS, ScienceChapter, ScienceTopic } from "@/data/science1-data";
 
@@ -48,6 +50,18 @@ export function MockExamStudio() {
   );
 
   const [mode, setMode] = useState<ExamMode>("mcq");
+  const [examPhase, setExamPhase] = useState<"setup" | "generating" | "active">("setup");
+  const [questionFocus, setQuestionFocus] = useState<"balanced" | "weak-topics" | "quick-5">("balanced");
+
+  const startGeneratingExam = () => {
+    setExamPhase("generating");
+    window.setTimeout(() => {
+      setMcqAnswers({});
+      setMcqSubmitted(false);
+      setSecondsElapsed(0);
+      setExamPhase("active");
+    }, 900);
+  };
 
   // 1. Timed MCQ Mock State
   const [mcqAnswers, setMcqAnswers] = useState<Record<string, number>>({});
@@ -258,7 +272,128 @@ export function MockExamStudio() {
 
   return (
     <div className="space-y-6">
-      {/* Chapter & Topic Selector Card */}
+      {examPhase === "setup" && (
+        <section className="rounded-3xl bg-white border border-[#F3ECE6] p-6 sm:p-8 space-y-6 shadow-[0_4px_20px_rgba(0,0,0,0.03)]">
+          <div className="space-y-1">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-[#FF8C69]">
+              Step 1 · Configure Your Mock Exam
+            </span>
+            <h2 className="text-xl sm:text-2xl font-extrabold text-[#111827]">
+              Choose Chapter, Topic &amp; Exam Style
+            </h2>
+            <p className="text-xs sm:text-sm text-[#6B7280]">
+              We tailor questions from your selected chapter and study progress—nothing launches until you&apos;re ready.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-extrabold uppercase tracking-wider text-[#6B7280] mb-1.5">
+                SSC Science Chapter
+              </label>
+              <select
+                value={activeChapter?.id ?? ""}
+                onChange={(e) => setChapterId(e.target.value)}
+                className="w-full rounded-2xl bg-[#FFF8F2] border border-[#F3ECE6] px-4 py-2.5 text-sm font-bold text-[#111827] outline-none"
+              >
+                {availableChapters.map((ch) => (
+                  <option key={ch.id} value={ch.id}>
+                    Ch {ch.number}: {ch.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-extrabold uppercase tracking-wider text-[#6B7280] mb-1.5">
+                Focus Topic
+              </label>
+              <select
+                value={activeTopic?.id ?? ""}
+                onChange={(e) => setTopicId(e.target.value)}
+                className="w-full rounded-2xl bg-[#FFF8F2] border border-[#F3ECE6] px-4 py-2.5 text-sm font-bold text-[#111827] outline-none"
+              >
+                {(activeChapter?.topics ?? []).map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.number} {t.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-[#6B7280]">
+              Exam Mode &amp; Progress Focus
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { id: "balanced" as const, label: "Balanced Chapter Mix" },
+                { id: "weak-topics" as const, label: "Prioritize Weak Topics" },
+                { id: "quick-5" as const, label: "Calm 5-Min Sprint" },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setQuestionFocus(opt.id)}
+                  className={`px-4 py-2 rounded-full text-xs font-bold border ${
+                    questionFocus === opt.id
+                      ? "bg-[#111827] text-white border-[#111827]"
+                      : "bg-[#FFF8F2] text-[#111827] border-[#F3ECE6]"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#F3ECE6]">
+            <p className="text-xs text-[#6B7280]">
+              Selected: <strong>Ch {activeChapter?.number}: {activeChapter?.title}</strong> ({chapterQuizzes.length} MCQs · {chapterPyqs.length} Board PYQs)
+            </p>
+            <button
+              type="button"
+              onClick={startGeneratingExam}
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#FF8C69] hover:bg-[#F57C57] text-white text-sm font-extrabold shadow-[0_6px_16px_rgba(255,140,105,0.35)]"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>Generate Mock Exam</span>
+            </button>
+          </div>
+        </section>
+      )}
+
+      {examPhase === "generating" && (
+        <section className="rounded-3xl bg-white border border-[#F3ECE6] p-12 text-center space-y-4 shadow-[0_4px_20px_rgba(0,0,0,0.03)]">
+          <Loader2 className="w-10 h-10 mx-auto text-[#FF8C69] animate-spin" />
+          <h2 className="text-lg font-extrabold text-[#111827]">
+            Generating Your Personalized Mock Exam…
+          </h2>
+          <p className="text-xs sm:text-sm text-[#6B7280] max-w-md mx-auto">
+            Building {questionFocus === "weak-topics" ? "targeted weak-topic" : "balanced"} questions for{" "}
+            <strong>{activeChapter?.title}</strong> ({activeTopic?.title}).
+          </p>
+        </section>
+      )}
+
+      {examPhase === "active" && (
+        <>
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setExamPhase("setup")}
+              className="inline-flex items-center gap-1.5 rounded-full bg-white border border-[#F3ECE6] px-4 py-2 text-xs font-bold text-[#111827] hover:border-[#FF8C69]"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Change Exam Setup</span>
+            </button>
+            <span className="text-xs font-bold text-[#6B7280]">
+              Active: Ch {activeChapter?.number} · {activeTopic?.title}
+            </span>
+          </div>
+
+          {/* Chapter & Topic Selector Card */}
       <section className="rounded-3xl bg-white border border-[#F3ECE6] p-5 sm:p-6 shadow-[0_4px_20px_rgba(0,0,0,0.03)] space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
@@ -754,6 +889,8 @@ export function MockExamStudio() {
             className="w-full rounded-2xl bg-[#FFF8F2] border border-[#F3ECE6] p-3.5 text-xs text-[#111827] outline-none focus:border-[#FF8C69]"
           />
         </section>
+      )}
+        </>
       )}
     </div>
   );

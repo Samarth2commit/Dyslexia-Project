@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { BookOpen, ChevronRight, FlaskConical, Sigma } from "lucide-react";
 import { LESSONS_TODAY, LessonItem } from "@/data/ssc-syllabus";
+import { getChapterRoute } from "@/lib/chapterStudyBuilder";
 
 function SubjectMiniIcon({ subjectId }: { subjectId: string }) {
   if (subjectId === "algebra" || subjectId === "geometry") {
@@ -34,7 +35,7 @@ export function LessonsToday() {
         {LESSONS_TODAY.map((lesson: LessonItem) => (
           <Link
             key={lesson.id}
-            href={`/study?subject=${lesson.subjectId}`}
+            href={getChapterRoute(lesson.subjectId, lesson.chapterId)}
             aria-label={`Open ${lesson.title} in ${lesson.subjectLabel}`}
             className="group flex flex-col justify-between rounded-3xl bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.03)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(0,0,0,0.06)]"
           >

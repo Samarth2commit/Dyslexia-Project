@@ -132,7 +132,7 @@ export function FocusStudio() {
 
     stopAudio();
 
-    if (ambientMode === "silent" || ambientMuted || !isRunning) {
+    if (ambientMode === "silent" || ambientMuted) {
       return () => stopAudio();
     }
 
@@ -200,7 +200,7 @@ export function FocusStudio() {
     }
 
     return () => stopAudio();
-  }, [ambientMode, ambientMuted, ambientVol, isRunning]);
+  }, [ambientMode, ambientMuted, ambientVol]);
 
   // Countdown timer
   useEffect(() => {

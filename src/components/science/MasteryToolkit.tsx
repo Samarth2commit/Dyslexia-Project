@@ -10,9 +10,11 @@ import {
   Trophy,
   Volume2,
   X,
+  Download,
 } from "lucide-react";
 import { ScienceChapter } from "@/data/science1-data";
 import { AdaptiveQuiz } from "./AdaptiveQuiz";
+import { downloadBundledRevisionPdf } from "@/lib/revisionPdfExport";
 
 type ToolkitTab = "lmr" | "formulas" | "pyqs" | "audio" | "quiz";
 
@@ -99,14 +101,24 @@ export function MasteryToolkit({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close Mastery Toolkit"
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FAF8F5] text-[#111827] hover:bg-[#F0E8E0]"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => downloadBundledRevisionPdf(chapter)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#14281D] hover:bg-[#1E3B2B] px-3.5 py-2 text-xs font-bold text-white"
+            >
+              <Download className="h-3.5 w-3.5 text-[#F3C853]" />
+              <span>Revision PDF</span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close Mastery Toolkit"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FAF8F5] text-[#111827] hover:bg-[#F0E8E0]"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
 
         {/* Navigation Tabs */}

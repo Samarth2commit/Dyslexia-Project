@@ -53,7 +53,7 @@ function CalendarHubContent() {
       initialViewParam === "week" ||
       initialViewParam === "day"
       ? initialViewParam
-      : "day"
+      : "month"
   );
   const [selectedDate, setSelectedDate] = useState<string>(
     initialDateParam && /^\d{4}-\d{2}-\d{2}$/.test(initialDateParam)

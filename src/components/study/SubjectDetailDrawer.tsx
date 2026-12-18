@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { getChapterRoute } from "@/lib/chapterStudyBuilder";
 import {
   BookOpen,
   Check,
@@ -162,6 +164,12 @@ export function SubjectDetailDrawer({
               your time with key concepts, solved examples, and revision notes.
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-1">
+              <Link
+                href={getChapterRoute(subject.id, chapter.id)}
+                className="rounded-full bg-[#111827] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#1F2937] transition-colors"
+              >
+                Open Full Study Mode →
+              </Link>
               <button
                 type="button"
                 onClick={() => onToggleChapter(chapter.id)}

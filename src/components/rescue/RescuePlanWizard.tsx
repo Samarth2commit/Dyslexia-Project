@@ -15,11 +15,13 @@ import { getSubjectChapters, SSC_SUBJECTS } from "@/data/ssc-syllabus";
 import { useStudyProgress } from "@/hooks/useStudyProgress";
 import { useCalendarData } from "@/hooks/useCalendarData";
 import { addDays, getTodayKey, parseDateKey } from "@/lib/calendarSync";
+import { getChapterRoute } from "@/lib/chapterStudyBuilder";
 
 type ExamType = "Unit Test" | "Prelim Exam" | "Board Exam" | "Custom";
 
 interface RescueBlock {
   id: string;
+  chapterId: string;
   planDate: string;
   chapterTitle: string;
   subjectName: string;
@@ -100,6 +102,7 @@ export function RescuePlanWizard() {
       );
       return {
         id: `rescue-${ch.id}`,
+        chapterId: ch.id,
         planDate: addDays(todayKey, dayOffset),
         chapterTitle: `${ch.number}. ${ch.title}`,
         subjectName: activeSubject.shortName,
@@ -408,9 +411,18 @@ export function RescuePlanWizard() {
                       </span>
                     </div>
 
-                    <h3 className="text-base font-bold text-[#111827]">
-                      {block.chapterTitle}
-                    </h3>
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-base font-bold text-[#111827]">
+                        {block.chapterTitle}
+                      </h3>
+                      <Link
+                        href={getChapterRoute(activeSubject.id, block.chapterId)}
+                        className="shrink-0 inline-flex items-center gap-1 rounded-full bg-[#FF8C69] hover:bg-[#F57C57] px-3.5 py-1.5 text-xs font-extrabold text-white transition-colors"
+                      >
+                        <span>Study</span>
+                        <ArrowRight className="w-3 h-3" />
+                      </Link>
+                    </div>
 
                     {/* Flip Flashcard */}
                     <button
@@ -449,13 +461,15 @@ export function RescuePlanWizard() {
               </button>
               <Link
                 href={
-                  activeSubject.id === "science-1"
+                  rescuePlan[0]
+                    ? getChapterRoute(activeSubject.id, rescuePlan[0].chapterId)
+                    : activeSubject.id === "science-1"
                     ? "/study/science-1"
                     : `/study?subject=${activeSubject.id}`
                 }
                 className="text-xs font-bold text-[#D95D39] hover:underline"
               >
-                Jump to {activeSubject.shortName} Study Page →
+                Open {activeSubject.shortName} Chapter Workspace →
               </Link>
             </div>
           </div>

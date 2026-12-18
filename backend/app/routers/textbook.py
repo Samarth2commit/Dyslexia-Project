@@ -34,36 +34,78 @@ from app.services.vector_store import index_chunks, query_similar_chunks
 router = APIRouter(prefix="/api/textbook", tags=["textbook"])
 
 
+MAX_PDF_BYTES = 25 * 1024 * 1024  # 25 MB safety limit to protect memory & token budgets
+
+
 def _slugify(value: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
     return slug[:36] or "book"
+
+
+def _infer_document_context(pages: list[Any], provided_grade: str, provided_board: str) -> tuple[str, str]:
+    """Infer grade/level and board/domain from PDF text when left blank or Auto."""
+    sample = " ".join((p.text or "")[:800] for p in pages[:3]).lower()
+    inferred_grade = provided_grade.strip()
+    inferred_board = provided_board.strip()
+
+    if not inferred_grade or inferred_grade.lower() == "auto":
+        if "10th" in sample or "class 10" in sample or "ssc" in sample or "std. x" in sample:
+            inferred_grade = "10th Grade / SSC"
+        elif "university" in sample or "bachelor" in sample or "semester" in sample or "ieee" in sample:
+            inferred_grade = "University / Higher Ed"
+        else:
+            inferred_grade = "General / Self-Paced"
+
+    if not inferred_board or inferred_board.lower() == "auto":
+        if "balbharati" in sample or "maharashtra" in sample:
+            inferred_board = "Maharashtra State Board"
+        elif "ncert" in sample or "cbse" in sample:
+            inferred_board = "NCERT / CBSE"
+        else:
+            inferred_board = "Document Context"
+
+    return inferred_grade, inferred_board
 
 
 @router.post("/upload", response_model=UploadResponse)
 async def upload_textbook(
     file: UploadFile = File(...),
     subject_name: str = Form(...),
-    grade: str = Form("10th SSC"),
-    board: str = Form("Maharashtra State Board"),
+    grade: str = Form("Auto"),
+    board: str = Form("Auto"),
     doc_type: str = Form("textbook"),
 ) -> UploadResponse:
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF files are supported.")
 
+    content = await file.read()
+    if len(content) == 0:
+        raise HTTPException(status_code=400, detail="Uploaded PDF file is empty.")
+    if len(content) > MAX_PDF_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail="PDF exceeds the 25 MB safety limit. Please upload a smaller or split PDF.",
+        )
+    if not content.startswith(b"%PDF-"):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid PDF header. File does not appear to be a valid PDF document.",
+        )
+
     book_id = f"{_slugify(subject_name)}-{uuid.uuid4().hex[:6]}"
     dest_path: Path = settings.UPLOADS_DIR / f"{book_id}.pdf"
-
-    content = await file.read()
     dest_path.write_bytes(content)
 
     pages = extract_pdf_pages(dest_path)
-    if not pages:
+    total_chars = sum(len((p.text or "").strip()) for p in pages)
+    if not pages or total_chars < 80:
         dest_path.unlink(missing_ok=True)
         raise HTTPException(
             status_code=400,
-            detail="Could not extract readable text from this PDF.",
+            detail="Could not extract enough readable text from this PDF (it may be a scanned image PDF).",
         )
 
+    inferred_grade, inferred_board = _infer_document_context(pages, grade, board)
     detected_chapters = detect_chapters(dest_path, pages)
     chunks = chunk_pages(book_id, pages, detected_chapters)
     index_chunks(book_id, chunks)
@@ -71,8 +113,8 @@ async def upload_textbook(
     record: dict[str, Any] = {
         "book_id": book_id,
         "subject_name": subject_name.strip(),
-        "grade": grade.strip(),
-        "board": board.strip(),
+        "grade": inferred_grade,
+        "board": inferred_board,
         "doc_type": doc_type.strip(),
         "total_pages": len(pages),
         "status": "uploaded",

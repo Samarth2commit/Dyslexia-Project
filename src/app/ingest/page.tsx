@@ -34,13 +34,12 @@ export default function BookStudioIngestPage() {
   const [file, setFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [subjectName, setSubjectName] = useState("");
-  const [board, setBoard] = useState("Maharashtra State Board");
-  const [grade, setGrade] = useState("10th SSC");
+  const [board, setBoard] = useState("Auto");
+  const [grade, setGrade] = useState("Auto");
   const [docType, setDocType] = useState<"textbook" | "pyq_paper">("textbook");
   const [processMode, setProcessMode] = useState<"single_chapter" | "full">(
     "single_chapter"
   );
-  const [delaySeconds, setDelaySeconds] = useState(4.0);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
@@ -137,6 +136,18 @@ export default function BookStudioIngestPage() {
       setUploadError("Please select a PDF file and enter a Subject Name.");
       return;
     }
+    if (!file.name.toLowerCase().endsWith(".pdf")) {
+      setUploadError("Only .pdf files are supported.");
+      return;
+    }
+    if (file.size === 0) {
+      setUploadError("The selected PDF file is empty.");
+      return;
+    }
+    if (file.size > 25 * 1024 * 1024) {
+      setUploadError("PDF exceeds the 25 MB safety limit. Please upload a smaller or split PDF.");
+      return;
+    }
 
     setUploading(true);
     setUploadError(null);
@@ -169,7 +180,6 @@ export default function BookStudioIngestPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             mode: processMode,
-            delay_seconds: delaySeconds,
             resume: true,
           }),
         }
@@ -212,7 +222,6 @@ export default function BookStudioIngestPage() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               mode: processMode,
-              delay_seconds: delaySeconds,
               resume: true,
             }),
           }
@@ -396,10 +405,10 @@ export default function BookStudioIngestPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+          <div className="pt-1">
             <div>
               <label className="block text-xs font-bold text-[#374151] mb-1">
-                Processing Mode (Free-Tier Safe)
+                Processing Mode
               </label>
               <select
                 value={processMode}
@@ -409,27 +418,12 @@ export default function BookStudioIngestPage() {
                 className="w-full rounded-2xl border border-[#E5E7EB] bg-[#FFFDF9] px-4 py-2.5 text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#FF8C69]"
               >
                 <option value="single_chapter">
-                  Process 1 Chapter Now (Quota Safe)
+                  Process 1 Chapter Now
                 </option>
                 <option value="full">
                   Process Full Book (Resumable Queue)
                 </option>
               </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-[#374151] mb-1">
-                Gemini API Delay ({delaySeconds.toFixed(1)}s between calls)
-              </label>
-              <input
-                type="range"
-                min={1}
-                max={10}
-                step={0.5}
-                value={delaySeconds}
-                onChange={(e) => setDelaySeconds(Number(e.target.value))}
-                className="w-full accent-[#FF8C69] mt-2"
-              />
             </div>
           </div>
 

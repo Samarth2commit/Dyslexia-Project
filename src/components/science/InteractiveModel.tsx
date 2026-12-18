@@ -17,26 +17,67 @@ function TextbookDiagramSVG({ type }: { type: DiagramType }) {
     case "gravitation-apple-moon":
     case "tides-earth-moon":
       return (
-        <svg viewBox="0 0 360 190" className="w-full h-48">
-          <rect width="360" height="190" rx="20" fill="#F4F9FF" />
-          {/* Earth */}
-          <circle cx="110" cy="110" r="46" fill="#60A5FA" />
-          <path d="M85 90 Q105 75 128 96 Q118 125 90 120 Z" fill="#34D399" />
-          <text x="110" y="172" textAnchor="middle" fontSize="11" fontWeight="700" fill="#1E3A8A">
-            Earth (Centre of Mass)
-          </text>
-          {/* Apple & downward arrow */}
-          <circle cx="110" cy="36" r="7" fill="#EF4444" />
-          <line x1="110" y1="45" x2="110" y2="104" stroke="#DC2626" strokeWidth="2.5" strokeDasharray="4 3" />
-          <circle cx="110" cy="110" r="4" fill="#111827" />
-          <text x="122" y="42" fontSize="10" fontWeight="600" fill="#991B1B">
-            Falling Apple
-          </text>
-          {/* Moon & gravitational pull */}
-          <circle cx="290" cy="70" r="20" fill="#CBD5E1" stroke="#94A3B8" strokeWidth="2" />
-          <line x1="270" y1="78" x2="160" y2="105" stroke="#2563EB" strokeWidth="2.5" strokeDasharray="5 4" />
-          <text x="290" y="106" textAnchor="middle" fontSize="11" fontWeight="700" fill="#334155">
-            Moon (Orbit)
+        <svg viewBox="0 0 360 205" className="w-full h-52">
+          <rect width="360" height="205" rx="20" fill="#EFF6FF" />
+          {/* Moon Circular/Elliptical Orbit Path around Earth */}
+          <ellipse
+            cx="165"
+            cy="108"
+            rx="125"
+            ry="72"
+            fill="none"
+            stroke="#93C5FD"
+            strokeWidth="2"
+            strokeDasharray="6 4"
+          />
+
+          {/* Earth with Tilted Axial Rotation */}
+          <g transform="translate(165, 108)">
+            {/* Tilted Rotation Axis */}
+            <line x1="-14" y1="-58" x2="14" y2="58" stroke="#1E3A8A" strokeWidth="2" strokeDasharray="3 3" />
+            <circle cx="0" cy="0" r="38" fill="#60A5FA" />
+            {/* Rotating landmass band */}
+            <g>
+              <path d="M-22 -14 Q0 -26 20 -6 Q12 18 -18 14 Z" fill="#34D399" opacity="0.9" />
+              <animateTransform
+                attributeName="transform"
+                type="rotate"
+                from="0 0 0"
+                to="360 0 0"
+                dur="10s"
+                repeatCount="indefinite"
+              />
+            </g>
+            {/* Axial rotation curved arrow */}
+            <path d="M-16 -46 Q0 -54 16 -46" fill="none" stroke="#1E3A8A" strokeWidth="2" />
+            <polygon points="16,-46 10,-50 11,-42" fill="#1E3A8A" />
+            <text x="0" y="54" textAnchor="middle" fontSize="10" fontWeight="700" fill="#1E3A8A">
+              Earth (Axial Rotation)
+            </text>
+          </g>
+
+          {/* Animated Moon Revolving Around Earth */}
+          <g>
+            <circle cx="290" cy="108" r="14" fill="#CBD5E1" stroke="#475569" strokeWidth="2" />
+            <text x="290" y="134" textAnchor="middle" fontSize="10" fontWeight="700" fill="#334155">
+              Moon (Orbit)
+            </text>
+            <animateTransform
+              attributeName="transform"
+              type="rotate"
+              from="0 165 108"
+              to="360 165 108"
+              dur="8s"
+              repeatCount="indefinite"
+            />
+          </g>
+
+          {/* Sky-to-Ground Free Fall Apple */}
+          <circle cx="54" cy="30" r="6" fill="#EF4444" />
+          <line x1="54" y1="38" x2="54" y2="86" stroke="#DC2626" strokeWidth="2" strokeDasharray="4 3" />
+          <polygon points="54,88 50,80 58,80" fill="#DC2626" />
+          <text x="64" y="42" fontSize="10" fontWeight="700" fill="#991B1B">
+            Free Fall (g = 9.8 m/s²)
           </text>
         </svg>
       );

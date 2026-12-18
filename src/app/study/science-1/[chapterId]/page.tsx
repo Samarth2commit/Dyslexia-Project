@@ -12,7 +12,11 @@ import {
   Sliders,
   Trophy,
   Video,
+  Download,
+  Lock,
 } from "lucide-react";
+import { AdaptiveQuiz } from "@/components/science/AdaptiveQuiz";
+import { downloadBundledRevisionPdf } from "@/lib/revisionPdfExport";
 import {
   SCIENCE1_CHAPTERS,
   ScienceTopic,
@@ -29,7 +33,7 @@ import { MasteryToolkit } from "@/components/science/MasteryToolkit";
 import { TopicVideoPlayer } from "@/components/science/TopicVideoPlayer";
 import { GlossaryDrawer } from "@/components/science/GlossaryDrawer";
 
-type WorkspaceTab = "notes" | "model" | "examples" | "videos";
+type WorkspaceTab = "notes" | "model" | "examples" | "videos" | "quiz";
 
 function ChapterWorkspaceContent({
   params,
@@ -46,6 +50,7 @@ function ChapterWorkspaceContent({
     toggleTopicComplete,
     setPreferredMode,
     saveQuizResult,
+    quizScores,
     isTopicCompleted,
     getChapterStats,
   } = useScience1Progress();
@@ -54,6 +59,8 @@ function ChapterWorkspaceContent({
     chapter?.topics[0]?.id ?? null
   );
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>("notes");
+  const [quizInProgress, setQuizInProgress] = useState<boolean>(false);
+  const [guidedGateNotice, setGuidedGateNotice] = useState<string | null>(null);
   const [activeTrickyWord, setActiveTrickyWord] = useState<TrickyWord | null>(null);
   const [highlightWords, setHighlightWords] = useState<string[]>([]);
   const [toolkitOpen, setToolkitOpen] = useState(false);
@@ -108,6 +115,12 @@ function ChapterWorkspaceContent({
 
   const stats = getChapterStats(chapter.topics.map((t) => t.id));
   const isChapterMastered = stats.percentage === 100;
+  const savedQuiz = quizScores[chapter.id];
+  const hasPassedQuiz =
+    !!savedQuiz &&
+    savedQuiz.total > 0 &&
+    savedQuiz.score / savedQuiz.total >= 0.7;
+  const isQuizLocked = workspaceTab === "quiz" && quizInProgress;
 
   const handleSelectTopic = (
     topic: ScienceTopic,
@@ -184,12 +197,16 @@ function ChapterWorkspaceContent({
             </button>
           </div>
 
-          {/* Quiz & Mastery Toolkit Quick Access */}
+          {/* Dedicated Main-View Chapter Quiz Button */}
           <button
             type="button"
             onClick={() => {
-              setToolkitInitialTab("quiz");
-              setToolkitOpen(true);
+              setToolkitOpen(false);
+              setQuizInProgress(true);
+              setWorkspaceTab("quiz");
+              document
+                .getElementById("topic-workspace")
+                ?.scrollIntoView({ behavior: "smooth", block: "start" });
             }}
             className="inline-flex items-center gap-1.5 rounded-full bg-[#FF8C69] px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#F57C57] transition-colors"
           >
@@ -197,17 +214,34 @@ function ChapterWorkspaceContent({
             <span>Chapter Quiz</span>
           </button>
 
-          {(isChapterMastered || preferredMode === "library") && (
-            <button
-              type="button"
-              onClick={() => {
-                setToolkitInitialTab("lmr");
-                setToolkitOpen(true);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#FEF3C7] border border-[#F59E0B]/40 px-4 py-2.5 text-xs font-bold text-[#92400E] hover:bg-[#FDE68A] transition-colors"
-            >
-              <span>LMR, Formulas &amp; PYQs</span>
-            </button>
+          {isQuizLocked ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--surface-soft)] border border-[var(--surface-border)] px-4 py-2.5 text-xs font-bold text-[var(--muted)]">
+              <Lock className="h-3.5 w-3.5" />
+              <span>LMR, Formulas &amp; PYQs Locked During Quiz</span>
+            </span>
+          ) : (
+            (isChapterMastered || preferredMode === "library") && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setToolkitInitialTab("lmr");
+                    setToolkitOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#FEF3C7] border border-[#F59E0B]/40 px-4 py-2.5 text-xs font-bold text-[#92400E] hover:bg-[#FDE68A] transition-colors"
+                >
+                  <span>LMR, Formulas &amp; PYQs</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => downloadBundledRevisionPdf(chapter)}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#14281D] hover:bg-[#1E3B2B] px-4 py-2.5 text-xs font-bold text-white transition-colors"
+                >
+                  <Download className="h-3.5 w-3.5 text-[#F3C853]" />
+                  <span>Revision PDF</span>
+                </button>
+              </>
+            )
           )}
         </div>
       </div>
@@ -254,7 +288,23 @@ function ChapterWorkspaceContent({
 
             <button
               type="button"
-              onClick={() => toggleTopicComplete(activeTopic.id)}
+              onClick={() => {
+                if (
+                  preferredMode === "guided" &&
+                  !isTopicCompleted(activeTopic.id) &&
+                  !hasPassedQuiz
+                ) {
+                  setGuidedGateNotice(
+                    "Guided Route requires passing the Chapter Quiz (≥70%) before marking this topic complete."
+                  );
+                  setToolkitOpen(false);
+                  setQuizInProgress(true);
+                  setWorkspaceTab("quiz");
+                  return;
+                }
+                setGuidedGateNotice(null);
+                toggleTopicComplete(activeTopic.id);
+              }}
               className={`shrink-0 inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold transition-all ${
                 isTopicCompleted(activeTopic.id)
                   ? "bg-[#2E8B57] text-white"
@@ -265,10 +315,18 @@ function ChapterWorkspaceContent({
               <span>
                 {isTopicCompleted(activeTopic.id)
                   ? "Topic Completed"
+                  : preferredMode === "guided" && !hasPassedQuiz
+                  ? "Pass Quiz (≥70%) to Complete"
                   : "Mark Topic Complete"}
               </span>
             </button>
           </div>
+
+          {guidedGateNotice && (
+            <div className="rounded-2xl bg-[#FEF3C7] border border-[#F59E0B]/40 px-4 py-3 text-xs font-bold text-[#92400E]">
+              {guidedGateNotice}
+            </div>
+          )}
 
           {/* Workspace Section Tabs */}
           <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
@@ -279,6 +337,7 @@ function ChapterWorkspaceContent({
                 ? [{ id: "examples", label: "Solved Examples", icon: Calculator }]
                 : []),
               { id: "videos", label: "YouTube Videos", icon: Video },
+              { id: "quiz", label: "Chapter Quiz", icon: Trophy },
             ].map((item) => {
               const Icon = item.icon;
               const active = workspaceTab === item.id;
@@ -286,7 +345,16 @@ function ChapterWorkspaceContent({
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setWorkspaceTab(item.id as WorkspaceTab)}
+                  onClick={() => {
+                    const nextTab = item.id as WorkspaceTab;
+                    setWorkspaceTab(nextTab);
+                    if (nextTab === "quiz") {
+                      setToolkitOpen(false);
+                      setQuizInProgress(true);
+                    } else {
+                      setQuizInProgress(false);
+                    }
+                  }}
                   className={`shrink-0 inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs sm:text-sm font-bold transition-all ${
                     active
                       ? "bg-[#111827] text-white shadow-xs"
@@ -334,6 +402,42 @@ function ChapterWorkspaceContent({
               topicTitle={activeTopic.title}
               topicId={activeTopic.id}
             />
+          )}
+
+          {workspaceTab === "quiz" && (
+            <div className="space-y-4">
+              {quizInProgress && (
+                <div className="rounded-2xl bg-[#14281D] text-[#FBF8F1] px-4 py-3 flex items-center justify-between gap-2 text-xs font-bold">
+                  <span className="inline-flex items-center gap-2">
+                    <Lock className="w-3.5 h-3.5 text-[#F3C853]" />
+                    Closed-Book Quiz Mode Active — LMR, Formulas &amp; PYQs are locked until submission.
+                  </span>
+                  <span>Pass Baseline: 70%</span>
+                </div>
+              )}
+              <AdaptiveQuiz
+                chapterId={chapter.id}
+                questions={chapter.quiz}
+                topics={chapter.topics}
+                onActiveStateChange={(active) => setQuizInProgress(active)}
+                onSaveResult={(chId, score, total, wrongIds) => {
+                  saveQuizResult(chId, score, total, wrongIds);
+                  setQuizInProgress(false);
+                  if (total > 0 && score / total >= 0.7) {
+                    setGuidedGateNotice(null);
+                    if (preferredMode === "guided" && !isTopicCompleted(activeTopic.id)) {
+                      toggleTopicComplete(activeTopic.id);
+                    }
+                  }
+                }}
+                onReviseTopic={(tId, tricky) => {
+                  setQuizInProgress(false);
+                  setSelectedTopicId(tId);
+                  setHighlightWords(tricky);
+                  setWorkspaceTab("notes");
+                }}
+              />
+            </div>
           )}
         </section>
       )}

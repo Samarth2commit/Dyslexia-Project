@@ -17,6 +17,7 @@ import {
   Wind,
 } from "lucide-react";
 import { useCalendarData } from "@/hooks/useCalendarData";
+import { MascotAvatar } from "@/components/companion/MascotAvatar";
 
 type MoodLevel = "rough" | "low" | "okay" | "good" | "great";
 type StudyLoad = "Light" | "Some" | "Heavy";
@@ -201,6 +202,31 @@ export function WellbeingMirror() {
 
   return (
     <div className="space-y-6">
+      {/* Sparky Mascot Supportive Banner tied to Streak & Mood */}
+      <section className="rounded-3xl bg-gradient-to-r from-[#E6F8F5] via-[#F2FBF8] to-[#FFF2EC] border border-[#DCE8E3] p-5 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+        <div className="flex items-center gap-4">
+          <MascotAvatar
+            mood={mood === "great" || mood === "good" ? "celebrating" : "encouraging"}
+            size={62}
+          />
+          <div className="space-y-0.5">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-[#2F6B4F]">
+              Sparky&apos;s Calm Check · {streak.currentStreak}-Day Streak
+            </p>
+            <h2 className="text-base sm:text-lg font-extrabold text-[#111827]">
+              {streak.currentStreak >= 3
+                ? `Amazing consistency! ${streak.currentStreak} calm days in a row.`
+                : mood === "rough" || mood === "low"
+                ? "Heavy day? One tiny 10-minute step is more than enough today."
+                : "You're doing great—keep your pace gentle and steady."}
+            </h2>
+            <p className="text-xs text-[#4B5563]">
+              {graceDays} Streak Freeze{graceDays === 1 ? "" : "s"} ready · Zero guilt if you need rest.
+            </p>
+          </div>
+        </div>
+      </section>
+
       {/* Top Row: Energy Check-In + Streak Grace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <section className="lg:col-span-7 rounded-3xl bg-white border border-[#F0E8E0] p-6 shadow-[0_4px_20px_rgba(0,0,0,0.03)] space-y-5">

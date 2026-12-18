@@ -44,6 +44,7 @@ export function DailySummaryPanel({
   const [minutesSpent, setMinutesSpent] = useState(30);
   const [note, setNote] = useState("");
   const [collapsedSubjects, setCollapsedSubjects] = useState<Record<string, boolean>>({});
+  const [showLogs, setShowLogs] = useState(false);
 
   // Group logs by Subject -> Chapter -> Sub-topics
   const groupedTree = useMemo(() => {
@@ -160,14 +161,23 @@ export function DailySummaryPanel({
               Auto-synced from Study, Science 1 &amp; Day Planner
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowManualForm((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#111827] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#374151]"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Log Manual Topic</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowLogs((v) => !v)}
+              className="inline-flex items-center gap-1 rounded-full bg-[#FFF2EC] px-3 py-2 text-xs font-bold text-[#D95D39]"
+            >
+              {showLogs ? "Hide Logs" : `Show Logs (${dayLogs.length})`}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowManualForm((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#111827] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#374151]"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Log</span>
+            </button>
+          </div>
         </div>
 
         {showManualForm && (
@@ -248,7 +258,7 @@ export function DailySummaryPanel({
           </form>
         )}
 
-        {groupedTree.length === 0 ? (
+        {showLogs && (groupedTree.length === 0 ? (
           <div className="rounded-2xl bg-[#FFF8F2] border border-[#F0E8E0] p-5 text-center space-y-1.5">
             <Sparkles className="w-5 h-5 mx-auto text-[#FF8C69]" />
             <p className="text-sm font-bold text-[#111827]">
@@ -335,7 +345,7 @@ export function DailySummaryPanel({
               );
             })}
           </div>
-        )}
+        ))}
       </section>
     </div>
   );

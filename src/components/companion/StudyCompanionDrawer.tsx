@@ -14,6 +14,9 @@ import {
   Volume2,
   VolumeX,
   X,
+  Maximize2,
+  Minimize2,
+  Flame,
 } from "lucide-react";
 import { TRICKY_WORDS, type TrickyWord } from "@/data/science1-data";
 import type {
@@ -76,6 +79,7 @@ export function StudyCompanionDrawer({
   onClearChat,
 }: StudyCompanionDrawerProps) {
   const [input, setInput] = useState("");
+  const [isExpanded, setIsExpanded] = useState(false);
   const [activeTrickyWord, setActiveTrickyWord] = useState<TrickyWord | null>(
     null
   );
@@ -119,8 +123,50 @@ export function StudyCompanionDrawer({
   };
 
   const renderInlineTricky = (text: string) => {
-    const parts = text.split(/(\[\[[^\]]+\]\])/g);
+    const parts = text.split(/(\[\[[^\]]+\]\]|\[[^\]]+\]\([^)]+\)|https?:\/\/[^\s)]+)/g);
     return parts.map((part, idx) => {
+      const mdLink = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+      if (mdLink) {
+        const [, linkLabel, url] = mdLink;
+        const isInternal = url.startsWith("/");
+        if (isInternal) {
+          return (
+            <Link
+              key={idx}
+              href={url}
+              className="mx-0.5 inline-flex items-center rounded-lg bg-[#FFF2EC] border border-[#FF8C69]/40 px-2 py-0.5 text-xs font-bold text-[#C2410C] underline underline-offset-2"
+            >
+              {linkLabel}
+            </Link>
+          );
+        }
+        return (
+          <a
+            key={idx}
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mx-0.5 inline-flex items-center rounded-lg bg-[#FFF2EC] border border-[#FF8C69]/40 px-2 py-0.5 text-xs font-bold text-[#C2410C] underline underline-offset-2"
+          >
+            {linkLabel}
+          </a>
+        );
+      }
+
+      if (/^https?:\/\//.test(part)) {
+        return (
+          <a
+            key={idx}
+            href={part}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mx-0.5 underline font-semibold text-[#C2410C] break-all"
+          >
+            {part}
+          </a>
+        );
+      }
+
       const m = part.match(/^\[\[([^\]|]+)(?:\|([^\]]+))?\]\]$/);
       if (!m) return <span key={idx}>{part}</span>;
       const key = m[1];
@@ -141,42 +187,65 @@ export function StudyCompanionDrawer({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end md:items-stretch md:justify-end bg-black/30 backdrop-blur-xs"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Sparky AI Study Companion"
-    >
-      <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
-
-      <aside className="relative z-10 w-full md:w-[430px] h-[92vh] md:h-full rounded-t-[28px] md:rounded-none bg-[#FFF8F2] shadow-2xl border-l border-[#E5E7EB] flex flex-col overflow-hidden">
+    <>
+      <aside
+        role="dialog"
+        aria-label="Sparky AI Study Companion"
+        className={`fixed bottom-4 right-4 z-50 rounded-3xl glass-surface shadow-2xl border border-[var(--surface-border)] flex flex-col overflow-hidden transition-all duration-200 ${
+          isExpanded
+            ? "w-[680px] max-w-[calc(100vw-2rem)] h-[650px] max-h-[88vh]"
+            : "w-[395px] max-w-[calc(100vw-2rem)] h-[540px] max-h-[82vh]"
+        }`}
+      >
         {/* Header with Animated Sparky */}
-        <header className="bg-white border-b border-[#E5E7EB] px-5 py-4 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <MascotAvatar mood={mood} size={50} />
+        <header className="bg-[var(--surface-card)] border-b border-[var(--surface-border)] px-4 py-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <MascotAvatar mood={mood} size={44} />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-extrabold text-[#111827]">
+                <h2 className="text-sm font-extrabold text-[var(--foreground)]">
                   Sparky
                 </h2>
                 <span className="rounded-full bg-[#FFF2EC] px-2 py-0.5 text-[10px] font-bold text-[#D95D39]">
                   SSC Tutor
                 </span>
               </div>
-              <p className="text-xs font-medium text-[#6B7280] truncate">
+              <p className="text-[11px] font-medium text-[var(--muted)] truncate">
                 {statusLine}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <Link
+              href="/wellbeing"
+              onClick={onClose}
+              title="Open Study Heatmap & Progress"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FEF3C7] border border-[#F59E0B]/40 text-[11px] font-bold text-[#92400E] hover:opacity-90"
+            >
+              <Flame className="w-3 h-3 text-[#EA580C]" />
+              <span>Heatmap</span>
+            </Link>
+            <button
+              type="button"
+              onClick={() => setIsExpanded((v) => !v)}
+              aria-label={isExpanded ? "Compact Sparky window" : "Expand Sparky window"}
+              title={isExpanded ? "Compact view" : "Expand for diagrams & links"}
+              className="w-8 h-8 rounded-full bg-[var(--surface-soft)] hover:opacity-80 flex items-center justify-center text-[var(--foreground)]"
+            >
+              {isExpanded ? (
+                <Minimize2 className="w-3.5 h-3.5" />
+              ) : (
+                <Maximize2 className="w-3.5 h-3.5" />
+              )}
+            </button>
             {messages.length > 0 && (
               <button
                 type="button"
                 onClick={onClearChat}
                 aria-label="Clear chat history"
                 title="Clear chat"
-                className="w-8 h-8 rounded-full bg-[#F3F4F6] hover:bg-[#E5E7EB] flex items-center justify-center text-[#4B5563]"
+                className="w-8 h-8 rounded-full bg-[var(--surface-soft)] hover:opacity-80 flex items-center justify-center text-[var(--foreground)]"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
               </button>
@@ -185,7 +254,7 @@ export function StudyCompanionDrawer({
               type="button"
               onClick={onClose}
               aria-label="Close Sparky Companion"
-              className="w-8 h-8 rounded-full bg-[#F3F4F6] hover:bg-[#E5E7EB] flex items-center justify-center text-[#374151]"
+              className="w-8 h-8 rounded-full bg-[var(--surface-soft)] hover:opacity-80 flex items-center justify-center text-[var(--foreground)]"
             >
               <X className="w-4 h-4" />
             </button>
@@ -460,6 +529,6 @@ export function StudyCompanionDrawer({
         onOpenInteractiveModel={onClose}
         onLearnMore={onClose}
       />
-    </div>
+    </>
   );
 }

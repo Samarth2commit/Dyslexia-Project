@@ -12,6 +12,13 @@ export default function Science1DashboardPage() {
     ch.topics.map((t) => t.id)
   );
   const overall = getChapterStats(allTopicIds);
+  const passedQuizzes = Object.values(quizScores).filter(
+    (q) => q.total > 0 && q.score / q.total >= 0.7
+  ).length;
+  const completedChapters = SCIENCE1_CHAPTERS.filter((ch) => {
+    const s = getChapterStats(ch.topics.map((t) => t.id));
+    return s.total > 0 && s.completed === s.total;
+  }).length;
 
   return (
     <main className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10 py-6 lg:py-9 space-y-8">
@@ -39,7 +46,7 @@ export default function Science1DashboardPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl bg-white/80 backdrop-blur-xs p-5 min-w-[230px] space-y-2">
+          <div className="rounded-2xl bg-[var(--surface-card)]/90 backdrop-blur-xs p-5 min-w-[280px] space-y-3 border border-white/60">
             <div className="flex items-center justify-between text-xs font-bold text-[#4B5563]">
               <span>OVERALL PROGRESS</span>
               <span className="text-[#111827]">{overall.percentage}%</span>
@@ -50,9 +57,27 @@ export default function Science1DashboardPage() {
                 className="h-full rounded-full bg-[#2563EB] transition-all duration-300"
               />
             </div>
-            <p className="text-xs font-semibold text-[#4B5563]">
-              {overall.completed} of {overall.total} topics mastered
-            </p>
+            <div className="grid grid-cols-3 gap-2 pt-1 text-center">
+              <div className="rounded-xl bg-[#EEF6FD] px-2 py-1.5">
+                <p className="text-sm font-extrabold text-[#1E3A8A]">{overall.completed}/{overall.total}</p>
+                <p className="text-[10px] font-bold text-[#4B5563]">Topics</p>
+              </div>
+              <div className="rounded-xl bg-[#ECFDF5] px-2 py-1.5">
+                <p className="text-sm font-extrabold text-[#065F46]">{completedChapters}/10</p>
+                <p className="text-[10px] font-bold text-[#4B5563]">Chapters</p>
+              </div>
+              <div className="rounded-xl bg-[#FEF3C7] px-2 py-1.5">
+                <p className="text-sm font-extrabold text-[#92400E]">{passedQuizzes}</p>
+                <p className="text-[10px] font-bold text-[#4B5563]">Quizzes ≥70%</p>
+              </div>
+            </div>
+            <Link
+              href="/study/science-1/gravitation"
+              className="flex items-center justify-center gap-1.5 w-full rounded-xl bg-[#1E5F8F] hover:bg-[#174A70] py-2 text-xs font-extrabold text-white transition-colors"
+            >
+              <Rocket className="w-3.5 h-3.5" />
+              <span>Continue Ch. 1: Gravitation</span>
+            </Link>
           </div>
         </header>
       </div>

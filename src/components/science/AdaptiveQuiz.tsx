@@ -27,6 +27,7 @@ interface AdaptiveQuizProps {
     wrongTopicIds: string[]
   ) => void;
   onReviseTopic: (topicId: string, trickyWords: string[]) => void;
+  onActiveStateChange?: (isActive: boolean) => void;
 }
 
 export function AdaptiveQuiz({
@@ -35,6 +36,7 @@ export function AdaptiveQuiz({
   topics,
   onSaveResult,
   onReviseTopic,
+  onActiveStateChange,
 }: AdaptiveQuizProps) {
   const sparky = useSparkyCompanion();
   const [answers, setAnswers] = useState<Record<string, number>>({});
@@ -48,7 +50,7 @@ export function AdaptiveQuiz({
     );
   }
 
-  const allAnswered = questions.every((q) => answers[q.id] !== undefined);
+  const answeredCount = questions.filter((q) => answers[q.id] !== undefined).length;
 
   const handleSubmit = () => {
     const wrongTopicIds: string[] = [];
@@ -63,15 +65,19 @@ export function AdaptiveQuiz({
     }
 
     setSubmitted(true);
+    onActiveStateChange?.(false);
     onSaveResult(chapterId, score, questions.length, wrongTopicIds);
   };
 
   const handleRetry = () => {
     setAnswers({});
     setSubmitted(false);
+    onActiveStateChange?.(true);
   };
 
   const score = questions.filter((q) => answers[q.id] === q.correctIndex).length;
+  const pct = Math.round((score / questions.length) * 100);
+  const passed = pct >= 70;
   const wrongQuestions = questions.filter(
     (q) => answers[q.id] !== q.correctIndex
   );
@@ -113,32 +119,59 @@ export function AdaptiveQuiz({
             </div>
           ))}
 
-          <button
-            type="button"
-            disabled={!allAnswered}
-            onClick={handleSubmit}
-            className="w-full rounded-full bg-[#111827] px-6 py-3.5 text-sm font-bold text-white shadow-sm disabled:opacity-40 hover:bg-[#374151] transition-colors"
-          >
-            {allAnswered
-              ? "Check My Answers"
-              : `Answer all ${questions.length} questions to submit`}
-          </button>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={handleSubmit}
+              className="flex-1 rounded-full bg-[#111827] px-6 py-3.5 text-sm font-bold text-white shadow-sm hover:bg-[#374151] transition-colors"
+            >
+              {answeredCount === questions.length
+                ? "Check My Answers"
+                : `Check My Answers (${answeredCount}/${questions.length} answered)`}
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                sparky?.openWithPrompt(
+                  `I am stuck on the Chapter Quiz for "${questions[0]?.question ?? chapterId}". Give me a gentle hint without spoiling the answer.`
+                )
+              }
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF2EC] border border-[#FF8C69]/40 px-4 py-3.5 text-xs font-extrabold text-[#C2410C] hover:bg-[#FFE3D6]"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Ask Sparky</span>
+            </button>
+          </div>
         </>
       ) : (
         <div className="space-y-5">
-          {/* Encouraging Score Banner */}
+          {/* Encouraging Score Banner with 70% Pass Baseline */}
           <div className="rounded-3xl bg-gradient-to-br from-[#E6F8F5] to-[#DCEEFB] p-6 text-center space-y-2">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-[#2E8B57] shadow-xs">
               <Award className="h-6 w-6" />
             </div>
             <h3 className="text-xl font-bold text-[#111827]">
-              You scored {score} out of {questions.length}!
+              You scored {score} out of {questions.length} ({pct}%)
             </h3>
             <p className="text-sm font-medium text-[#374151]">
-              {score === questions.length
-                ? "Fantastic work! You mastered every concept in this chapter."
-                : "Great effort! Every mistake is just a clue showing which topic to revise quickly."}
+              {passed
+                ? "Passed (≥70% baseline)! Guided Route topic completion is unlocked."
+                : "Almost there! Reach 70%+ to unlock Guided Route completion—or ask Sparky for a quick walkthrough."}
             </p>
+            <div className="pt-1 flex justify-center">
+              <button
+                type="button"
+                onClick={() =>
+                  sparky?.openWithPrompt(
+                    `I scored ${score}/${questions.length} (${pct}%) on this chapter quiz. Help me understand the tricky parts simply.`
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#111827] px-4 py-2 text-xs font-bold text-white hover:bg-[#1F2937]"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[#FF8C69]" />
+                <span>Ask Sparky About Results</span>
+              </button>
+            </div>
           </div>
 
           {/* Wrong Answer Smart Revision Cards */}

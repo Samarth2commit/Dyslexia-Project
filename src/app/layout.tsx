@@ -1,14 +1,33 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import {
+  Plus_Jakarta_Sans,
+  Lexend,
+  Atkinson_Hyperlegible,
+} from "next/font/google";
 import "./globals.css";
-import { Sidebar } from "@/components/layout/Sidebar";
 import { CompanionProvider } from "@/components/companion/CompanionProvider";
+import { ThemeAndAccessibilityProvider } from "@/components/providers/ThemeAndAccessibilityProvider";
+import { AppShell } from "@/components/layout/AppShell";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700", "800"],
   variable: "--font-jakarta",
+  display: "swap",
+});
+
+const lexend = Lexend({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-lexend",
+  display: "swap",
+});
+
+const atkinson = Atkinson_Hyperlegible({
+  subsets: ["latin"],
+  weight: ["400", "700"],
+  variable: "--font-atkinson",
   display: "swap",
 });
 
@@ -22,19 +41,19 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${plusJakartaSans.variable} h-full antialiased`}
+      data-theme="warm"
+      data-dyslexia="on"
+      data-dyslexia-font="lexend"
+      className={`${plusJakartaSans.variable} ${lexend.variable} ${atkinson.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-[#FFF8F2] text-[#111827]">
-        <div className="min-h-screen flex">
-          <Suspense fallback={null}>
-            <Sidebar />
-          </Suspense>
-          <div className="flex-1 w-full md:pl-[76px] pb-24 md:pb-8">
-            <Suspense fallback={children}>
+      <body className="min-h-full">
+        <ThemeAndAccessibilityProvider>
+          <Suspense fallback={children}>
+            <AppShell>
               <CompanionProvider>{children}</CompanionProvider>
-            </Suspense>
-          </div>
-        </div>
+            </AppShell>
+          </Suspense>
+        </ThemeAndAccessibilityProvider>
       </body>
     </html>
   );

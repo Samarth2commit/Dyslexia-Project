@@ -116,14 +116,29 @@ export function TrickyWordModal({
           </p>
         </div>
 
-        {/* Soft Neutral Box 2: MENTAL PICTURE */}
-        <div className="rounded-2xl bg-[#F7F3EC] border border-[#EBE3D8] p-4 space-y-1.5">
+        {/* Soft Neutral Box 2: MENTAL PICTURE + Sky-to-Ground Visual for Gravity */}
+        <div className="rounded-2xl bg-[#F7F3EC] border border-[#EBE3D8] p-4 space-y-2">
           <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#C87A19]">
             MENTAL PICTURE
           </p>
           <p className="text-sm font-medium text-[#1F2937] leading-[1.55]">
             {word.mentalPicture}
           </p>
+          {/grav|fall|accel/i.test(word.word) && (
+            <svg viewBox="0 0 280 90" className="w-full h-24 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE]">
+              <rect width="280" height="90" fill="#EFF6FF" />
+              <circle cx="46" cy="22" r="12" fill="#FDE68A" />
+              <text x="70" y="25" fontSize="10" fontWeight="700" fill="#1E3A8A">Sky (Drop Height)</text>
+              <line x1="140" y1="18" x2="140" y2="62" stroke="#DC2626" strokeWidth="2.5" strokeDasharray="4 3" />
+              <circle cx="140" cy="22" r="6" fill="#EF4444" />
+              <polygon points="140,66 135,57 145,57" fill="#DC2626" />
+              <text x="154" y="46" fontSize="10" fontWeight="700" fill="#991B1B">Free Fall (9.8 m/s²)</text>
+              <rect x="0" y="68" width="280" height="22" fill="#34D399" />
+              <text x="140" y="83" textAnchor="middle" fontSize="10" fontWeight="700" fill="#064E3B">
+                Ground (Pulled toward Earth&apos;s centre)
+              </text>
+            </svg>
+          )}
           <p className="text-xs font-medium text-[#6B7280] pt-0.5">
             {word.pronunciationHint}
           </p>

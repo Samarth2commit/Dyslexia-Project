@@ -192,19 +192,28 @@ def synthesize_chapter_with_gemini(
         return _fallback_chapter_from_pages(book_id, chapter_meta, pages)
 
     joined_pages = "\n\n".join(format_page_for_llm(p) for p in pages)
+    content_len = len(joined_pages)
+    target_modules = (
+        "2 focused modules"
+        if content_len < 3000
+        else "3 to 5 modules"
+        if content_len < 12000
+        else "6 to 10 modules"
+    )
     # Keep prompt within safe context budget while preserving full chapter text
-    if len(joined_pages) > 48000:
+    if content_len > 48000:
         joined_pages = joined_pages[:48000]
 
     prompt = f"""You are a senior {board} ({grade}) educator and dyslexia-accessibility specialist.
-Convert the following textbook chapter pages from "{subject_name}" into a FULL-DEPTH interactive digital textbook JSON.
+Convert the following document pages from "{subject_name}" into a FULL-DEPTH interactive digital study JSON.
 
 CRITICAL RULES:
-1. NO flashcard summaries! Preserve EVERY concept, law, definition, derivation step, activity box ("Try this", "Use your brain power!", "Do you know?", "Always remember", "Can you recall?"), table, formula, figure caption ("Fig X.Y"), solved example, and end-of-chapter exercise found in the source pages.
-2. Make prose dyslexia-friendly: break explanations into clear 2-3 line paragraphs, wrap difficult scientific terms inline as [[key]] (e.g., [[centripetal]]), and include an Everyday Analogy for every block.
-3. For every [[key]] used inline, include a matching entry in "glossary".
-4. For solved examples and exercises, include SSC Board marking allocation ("½ Mark", "1 Mark", etc.).
-5. Never invent facts not present in the source pages. Set exam_year to "Textbook Exercise" for textbook questions.
+1. NO flashcard summaries! Preserve EVERY concept, law, definition, derivation step, activity box ("Try this", "Use your brain power!", "Do you know?", "Always remember", "Can you recall?"), table, formula, figure caption ("Fig X.Y"), solved example, and exercise found in the source pages.
+2. Dynamically structure "topics" into {target_modules} based on the actual depth and length of the provided pages (do NOT pad short texts or artificially cap rich chapters).
+3. Make prose dyslexia-friendly: break explanations into clear 2-3 line paragraphs, wrap difficult terms inline as [[key]] (e.g., [[centripetal]]), and include an Everyday Analogy for every block.
+4. For every [[key]] used inline, include a matching entry in "glossary".
+5. Adapt all examples and context strictly to the document's actual domain ({board} / {grade}); do not force unrelated board labels.
+6. Never invent facts not present in the source pages. Set exam_year to "Textbook Exercise" for document questions.
 
 Chapter {chapter_meta.chapter_number}: {chapter_meta.title} (Pages {chapter_meta.start_page}-{chapter_meta.end_page})
 

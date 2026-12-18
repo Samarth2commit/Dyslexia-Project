@@ -1,9 +1,27 @@
 @import "tailwindcss";
 
 :root {
-  --background: #FFF8F2;
-  --foreground: #111827;
-  --coral: #FF8C69;
+  --background: #EFE4D4;
+  --surface-card: #F8F1E5;
+  --surface-soft: #E7D8C3;
+  --surface-border: #DCC9B0;
+  --foreground: #231F1B;
+  --muted: #645A4F;
+  --coral: #E87D5B;
+  --glass-bg: rgba(248, 241, 229, 0.80);
+  --glass-border: rgba(220, 201, 176, 0.82);
+}
+
+html[data-theme="dark"] {
+  --background: #12171D;
+  --surface-card: #1B222A;
+  --surface-soft: #232C36;
+  --surface-border: #2F3B47;
+  --foreground: #F2ECE1;
+  --muted: #A6B0BC;
+  --coral: #FF9472;
+  --glass-bg: rgba(27, 34, 42, 0.80);
+  --glass-border: rgba(63, 76, 90, 0.65);
 }
 
 @theme inline {
@@ -19,11 +37,141 @@ html {
 }
 
 body {
-  background-color: #FFF8F2;
-  color: #111827;
+  background-color: var(--background);
+  color: var(--foreground);
   font-family: var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, sans-serif;
   line-height: 1.6;
   letter-spacing: 0.01em;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* Global Dyslexia-Friendly Typography across ALL routes, views, and lesson slides */
+html[data-dyslexia="on"] body,
+html[data-dyslexia="on"] main,
+html[data-dyslexia="on"] section,
+html[data-dyslexia="on"] article,
+html[data-dyslexia="on"] aside,
+html[data-dyslexia="on"] header,
+html[data-dyslexia="on"] input,
+html[data-dyslexia="on"] textarea,
+html[data-dyslexia="on"] select,
+html[data-dyslexia="on"] button {
+  font-family: var(--font-lexend), ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0.03em;
+  word-spacing: 0.08em;
+  line-height: 1.75;
+}
+
+html[data-dyslexia="on"][data-dyslexia-font="atkinson"] body,
+html[data-dyslexia="on"][data-dyslexia-font="atkinson"] main,
+html[data-dyslexia="on"][data-dyslexia-font="atkinson"] section,
+html[data-dyslexia="on"][data-dyslexia-font="atkinson"] article,
+html[data-dyslexia="on"][data-dyslexia-font="atkinson"] aside,
+html[data-dyslexia="on"][data-dyslexia-font="atkinson"] header,
+html[data-dyslexia="on"][data-dyslexia-font="atkinson"] input,
+html[data-dyslexia="on"][data-dyslexia-font="atkinson"] textarea,
+html[data-dyslexia="on"][data-dyslexia-font="atkinson"] select,
+html[data-dyslexia="on"][data-dyslexia-font="atkinson"] button {
+  font-family: var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Enforce readable text sizes in Dyslexia Mode (prevent tiny hard-to-read body/card text) */
+html[data-dyslexia="on"] .text-xs {
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+
+html[data-dyslexia="on"] .text-sm {
+  font-size: 0.975rem;
+  line-height: 1.7;
+}
+
+html[data-theme="warm"] .bg-white,
+html[data-theme="warm"] .bg-white\/95,
+html[data-theme="warm"] .bg-white\/90 {
+  background-color: var(--surface-card) !important;
+}
+
+html[data-theme="warm"] .bg-\[\#FFF8F2\],
+html[data-theme="warm"] .bg-\[\#FBF8F1\] {
+  background-color: var(--background) !important;
+}
+
+html[data-theme="warm"] .bg-\[\#FFF2EC\] {
+  background-color: var(--surface-soft) !important;
+}
+
+html[data-theme="warm"] .border-\[\#F3ECE6\],
+html[data-theme="warm"] .border-\[\#E6E0D4\],
+html[data-theme="warm"] .border-\[\#E5DDD5\] {
+  border-color: var(--surface-border) !important;
+}
+
+/* Balanced Dark Mode Surface & Text Overrides across all existing routes */
+html[data-theme="dark"] .bg-white,
+html[data-theme="dark"] .bg-white\/95,
+html[data-theme="dark"] .bg-white\/90,
+html[data-theme="dark"] .bg-white\/80 {
+  background-color: var(--surface-card) !important;
+}
+
+html[data-theme="dark"] .bg-\[\#FFF8F2\],
+html[data-theme="dark"] .bg-\[\#FBF8F1\] {
+  background-color: var(--background) !important;
+}
+
+html[data-theme="dark"] .bg-\[\#FFF2EC\] {
+  background-color: var(--surface-soft) !important;
+}
+
+html[data-theme="dark"] .border-\[\#F3ECE6\],
+html[data-theme="dark"] .border-\[\#E6E0D4\],
+html[data-theme="dark"] .border-\[\#E5DDD5\] {
+  border-color: var(--surface-border) !important;
+}
+
+html[data-theme="dark"] .text-\[\#111827\],
+html[data-theme="dark"] .text-\[\#11221A\] {
+  color: var(--foreground) !important;
+}
+
+html[data-theme="dark"] .text-\[\#6B7280\],
+html[data-theme="dark"] .text-\[\#5A6B61\],
+html[data-theme="dark"] .text-\[\#374151\] {
+  color: var(--muted) !important;
+}
+
+/* Subtle Glassmorphism */
+.glass-surface {
+  background-color: var(--glass-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-color: var(--glass-border);
+}
+
+/* Lock non-interactive labels & text so they never show an accidental pointer cursor */
+p, h1, h2, h3, h4, h5, h6, span, label, li, dt, dd {
+  cursor: default;
+}
+
+a, a *,
+button, button *,
+select,
+summary,
+[role="button"], [role="button"] *,
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"] {
+  cursor: pointer;
+}
+
+input[type="text"],
+input[type="number"],
+input[type="date"],
+input[type="email"],
+input[type="search"],
+textarea {
+  cursor: text;
 }
 
 /* Clear, high-visibility focus rings for keyboard and accessibility navigation */

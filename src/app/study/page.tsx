@@ -18,6 +18,25 @@ import { useStudyProgress } from "@/hooks/useStudyProgress";
 import { SortOption, StudyFilterBar } from "@/components/study/StudyFilterBar";
 import { SubjectCard } from "@/components/study/SubjectCard";
 import { SubjectDetailDrawer } from "@/components/study/SubjectDetailDrawer";
+import { getChapterRoute } from "@/lib/chapterStudyBuilder";
+import { useSparkyCompanion } from "@/components/companion/CompanionProvider";
+
+const OUT_OF_SYLLABUS_RECOMMENDATIONS = [
+  {
+    keywords: ["photosynthesis", "chlorophyll", "plant", "leaf", "botany", "seed"],
+    recommendedTitle: "Life Processes & Germination (Science 2)",
+    reason: "Photosynthesis isn't listed as a separate chapter in 10th SSC—try Life Processes / Germination instead!",
+    subjectId: "science-2",
+    chapterId: "sci2-2",
+  },
+  {
+    keywords: ["rocket", "space", "orbit", "planet", "moon"],
+    recommendedTitle: "Gravitation & Space Missions (Science 1)",
+    reason: "Explore how Kepler's laws and escape velocity power rockets in Science 1.",
+    subjectId: "science-1",
+    chapterId: "sci1-1",
+  },
+];
 
 function StudyPageContent() {
   const router = useRouter();
@@ -36,6 +55,7 @@ function StudyPageContent() {
 
   const { toggleChapter, isChapterCompleted, getSubjectProgress } =
     useStudyProgress();
+  const sparky = useSparkyCompanion();
 
   const [uploadedBooks, setUploadedBooks] = useState<BookSummaryItem[]>([]);
 
@@ -86,6 +106,35 @@ function StudyPageContent() {
     });
   }, [searchQuery, activeCategory, sortBy, getSubjectProgress]);
 
+  const matchingChapters = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+    const hits: { subject: Subject; chapterId: string; chapterTitle: string; chapterNumber: string }[] = [];
+    for (const subj of SSC_SUBJECTS) {
+      for (const ch of getSubjectChapters(subj)) {
+        if (ch.title.toLowerCase().includes(q)) {
+          hits.push({
+            subject: subj,
+            chapterId: ch.id,
+            chapterTitle: ch.title,
+            chapterNumber: ch.number,
+          });
+        }
+      }
+    }
+    return hits.slice(0, 6);
+  }, [searchQuery]);
+
+  const outOfSyllabusHint = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return null;
+    return (
+      OUT_OF_SYLLABUS_RECOMMENDATIONS.find((rec) =>
+        rec.keywords.some((kw) => q.includes(kw))
+      ) ?? null
+    );
+  }, [searchQuery]);
+
   const selectedProgress = selectedSubject
     ? getSubjectProgress(selectedSubject)
     : { completedCount: 0, totalCount: 0, percentage: 0 };
@@ -116,6 +165,29 @@ function StudyPageContent() {
         onSortChange={setSortBy}
       />
 
+      {/* Direct Matching Syllabus Chapters when searching */}
+      {matchingChapters.length > 0 && (
+        <section className="rounded-3xl bg-[var(--surface-card)] border border-[var(--surface-border)] p-5 space-y-3 shadow-sm">
+          <p className="text-xs font-extrabold uppercase tracking-wider text-[#FF8C69]">
+            Matching Syllabus Topics ({matchingChapters.length})
+          </p>
+          <div className="flex flex-wrap gap-2.5">
+            {matchingChapters.map((hit) => (
+              <Link
+                key={`${hit.subject.id}-${hit.chapterId}`}
+                href={getChapterRoute(hit.subject.id, hit.chapterId)}
+                className="inline-flex items-center gap-2 rounded-full bg-[var(--surface-soft)] hover:bg-[#FF8C69] hover:text-white border border-[var(--surface-border)] px-4 py-2 text-xs font-bold text-[var(--foreground)] transition-colors"
+              >
+                <span>
+                  {hit.subject.shortName} Ch.{hit.chapterNumber}: {hit.chapterTitle}
+                </span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Subject Cards Grid */}
       {filteredAndSortedSubjects.length > 0 ? (
         <section
@@ -144,25 +216,60 @@ function StudyPageContent() {
           })}
         </section>
       ) : (
-        <div className="rounded-3xl bg-white p-10 text-center shadow-[0_4px_20px_rgba(0,0,0,0.03)]">
-          <p className="text-lg font-bold text-[#111827]">
-            No matching subjects or chapters found
+        <div className="rounded-3xl bg-[var(--surface-card)] border border-[var(--surface-border)] p-8 sm:p-10 text-center shadow-[0_4px_20px_rgba(0,0,0,0.03)] space-y-4 max-w-2xl mx-auto">
+          <p className="text-lg font-bold text-[var(--foreground)]">
+            &ldquo;{searchQuery.trim()}&rdquo; isn&apos;t in the current 10th SSC syllabus list
           </p>
-          <p className="mt-1.5 text-sm text-[#6B7280]">
-            Try clearing your search or switching back to &ldquo;All&rdquo;
-            categories.
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              setSearchQuery("");
-              setActiveCategory("All");
-              setSortBy("default");
-            }}
-            className="mt-5 rounded-full bg-[#FF8C69] px-5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-[#F57C57] transition-colors"
-          >
-            Reset filters
-          </button>
+
+          {outOfSyllabusHint ? (
+            <div className="rounded-2xl bg-[var(--surface-soft)]/70 border border-[var(--surface-border)] p-4 space-y-2.5 text-left">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-[#2F6B4F]">
+                Recommended Available Syllabus Topic
+              </p>
+              <p className="text-sm text-[var(--foreground)]">
+                {outOfSyllabusHint.reason}
+              </p>
+              <Link
+                href={getChapterRoute(outOfSyllabusHint.subjectId, outOfSyllabusHint.chapterId)}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#2F6B4F] hover:bg-[#24553E] px-4 py-2 text-xs font-extrabold text-white transition-colors"
+              >
+                Open {outOfSyllabusHint.recommendedTitle}
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          ) : (
+            <p className="text-sm text-[var(--muted)]">
+              Curiosity is awesome! You can explore this topic directly with Sparky AI Companion or reset your filters.
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            {searchQuery.trim() && (
+              <button
+                type="button"
+                onClick={() =>
+                  sparky?.openWithPrompt(
+                    `Explain "${searchQuery.trim()}" in super simple words and show how it relates to 10th SSC.`
+                  )
+                }
+                className="inline-flex items-center gap-2 rounded-full bg-[#111827] hover:bg-[#1F2937] px-5 py-2.5 text-sm font-bold text-white transition-colors"
+              >
+                <Sparkles className="w-4 h-4 text-[#FF8C69]" />
+                Ask Sparky About &ldquo;{searchQuery.trim()}&rdquo;
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery("");
+                setActiveCategory("All");
+                setSortBy("default");
+              }}
+              className="rounded-full bg-[#FF8C69] px-5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-[#F57C57] transition-colors"
+            >
+              Reset filters
+            </button>
+          </div>
         </div>
       )}
 
