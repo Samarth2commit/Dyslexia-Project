@@ -1,0 +1,760 @@
+"use client";
+
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Mic,
+  MicOff,
+  Blocks,
+  MessageSquareHeart,
+  CheckCircle2,
+  Sparkles,
+  RotateCcw,
+  Lightbulb,
+  Copy,
+  Check,
+  FileText,
+  Clock,
+  Award,
+  ChevronRight,
+} from "lucide-react";
+import { SCIENCE1_CHAPTERS, ScienceChapter, ScienceTopic } from "@/data/science1-data";
+
+type ExamMode = "mcq" | "voice" | "blocks" | "viva";
+
+interface StructuredEval {
+  detectedPoints: string[];
+  missingKeywords: string[];
+  fourStepAnswer: string[];
+  scoreLabel: string;
+}
+
+export function MockExamStudio() {
+  const availableChapters = useMemo(
+    () => SCIENCE1_CHAPTERS.filter((ch) => ch.topics.length > 0),
+    []
+  );
+
+  const [chapterId, setChapterId] = useState<string>(availableChapters[0]?.id ?? "");
+  const activeChapter: ScienceChapter = useMemo(
+    () => availableChapters.find((c) => c.id === chapterId) ?? availableChapters[0],
+    [availableChapters, chapterId]
+  );
+
+  const [topicId, setTopicId] = useState<string>(activeChapter?.topics[0]?.id ?? "");
+  const activeTopic: ScienceTopic = useMemo(
+    () =>
+      activeChapter?.topics.find((t) => t.id === topicId) ?? activeChapter?.topics[0],
+    [activeChapter, topicId]
+  );
+
+  const [mode, setMode] = useState<ExamMode>("mcq");
+
+  // 1. Timed MCQ Mock State
+  const [mcqAnswers, setMcqAnswers] = useState<Record<string, number>>({});
+  const [mcqSubmitted, setMcqSubmitted] = useState<boolean>(false);
+  const [timerRunning, setTimerRunning] = useState<boolean>(false);
+  const [secondsElapsed, setSecondsElapsed] = useState<number>(0);
+
+  // 2. Voice Brain-Dump -> 4-Step Board Answer
+  const [brainDump, setBrainDump] = useState<string>("");
+  const [interimText, setInterimText] = useState<string>("");
+  const [voiceLang, setVoiceLang] = useState<"en-IN" | "en-US">("en-IN");
+  const [isListening, setIsListening] = useState<boolean>(false);
+  const [voiceEval, setVoiceEval] = useState<StructuredEval | null>(null);
+  const [copiedAnswer, setCopiedAnswer] = useState<boolean>(false);
+
+  // 3. Visual Sentence Block Builder
+  const [selectedBlockIds, setSelectedBlockIds] = useState<string[]>([]);
+  const [blocksChecked, setBlocksChecked] = useState<boolean>(false);
+
+  // 4. Low-Pressure Viva & PYQ Practice
+  const [vivaAnswer, setVivaAnswer] = useState<string>("");
+  const [showVivaHint, setShowVivaHint] = useState<boolean>(false);
+  const [revealedPyqs, setRevealedPyqs] = useState<Record<string, boolean>>({});
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const recognitionRef = useRef<any>(null);
+
+  useEffect(() => {
+    if (activeChapter?.topics[0]) {
+      setTopicId(activeChapter.topics[0].id);
+    }
+    setMcqAnswers({});
+    setMcqSubmitted(false);
+    setSecondsElapsed(0);
+    setTimerRunning(false);
+  }, [activeChapter]);
+
+  useEffect(() => {
+    setVoiceEval(null);
+    setSelectedBlockIds([]);
+    setBlocksChecked(false);
+    setBrainDump("");
+    setInterimText("");
+    setVivaAnswer("");
+    setShowVivaHint(false);
+  }, [activeTopic?.id]);
+
+  useEffect(() => {
+    if (!timerRunning) return;
+    const id = window.setInterval(() => setSecondsElapsed((s) => s + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [timerRunning]);
+
+  useEffect(() => {
+    return () => {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // ignore
+      }
+    };
+  }, []);
+
+  const stopVoiceCapture = () => {
+    try {
+      recognitionRef.current?.stop();
+    } catch {
+      // ignore
+    }
+    setIsListening(false);
+    setInterimText("");
+  };
+
+  const toggleVoiceCapture = () => {
+    if (isListening) {
+      stopVoiceCapture();
+      return;
+    }
+    if (typeof window === "undefined") return;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const w = window as any;
+    const SpeechRec = w.SpeechRecognition || w.webkitSpeechRecognition;
+
+    if (!SpeechRec) {
+      setBrainDump(
+        `In ${activeTopic?.title ?? "this topic"}, ${activeTopic?.summary ?? ""}`
+      );
+      return;
+    }
+
+    const recognition = new SpeechRec();
+    recognition.lang = voiceLang;
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+    recognitionRef.current = recognition;
+
+    setIsListening(true);
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    recognition.onresult = (event: any) => {
+      let finalChunk = "";
+      let interimChunk = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const res = event.results[i];
+        const transcript = (res?.[0]?.transcript ?? "").trim();
+        if (!transcript) continue;
+        if (res.isFinal) {
+          finalChunk += (finalChunk ? " " : "") + transcript;
+        } else {
+          interimChunk += (interimChunk ? " " : "") + transcript;
+        }
+      }
+      if (finalChunk) {
+        setBrainDump((prev) => (prev ? `${prev.trim()} ${finalChunk}` : finalChunk));
+      }
+      setInterimText(interimChunk);
+    };
+
+    recognition.onerror = () => {
+      setIsListening(false);
+      setInterimText("");
+    };
+    recognition.onend = () => {
+      setIsListening(false);
+      setInterimText("");
+    };
+    recognition.start();
+  };
+
+  // Sentence blocks from activeTopic blocks
+  const sentenceBlocks = useMemo(() => {
+    const blocks = activeTopic?.blocks ?? [];
+    return blocks.slice(0, 4).map((b, idx) => ({
+      id: b.id || `blk-${idx}`,
+      order: idx + 1,
+      heading: b.heading || `Step ${idx + 1}`,
+      text: b.text.replace(/\[\[([^|\]]+)\|?([^\]]*)\]\]/g, (_, k, d) => d || k),
+    }));
+  }, [activeTopic]);
+
+  const scrambledBlocks = useMemo(() => {
+    return [...sentenceBlocks].reverse();
+  }, [sentenceBlocks]);
+
+  const evaluateBrainDump = () => {
+    stopVoiceCapture();
+    const raw = brainDump.trim();
+    if (!raw || !activeTopic) return;
+
+    const lower = raw.toLowerCase();
+    const candidateTerms = [
+      activeTopic.title,
+      ...activeChapter.formulas.map((f) => f.name),
+      ...activeTopic.blocks.map((b) => b.heading ?? "").filter(Boolean),
+    ];
+
+    const detected: string[] = [];
+    const missing: string[] = [];
+
+    for (const term of candidateTerms) {
+      const tokens = term
+        .toLowerCase()
+        .split(/\s+/)
+        .filter((w) => w.length > 3);
+      if (tokens.some((tok) => lower.includes(tok))) {
+        detected.push(term);
+      } else if (missing.length < 3) {
+        missing.push(term);
+      }
+    }
+
+    if (detected.length === 0) {
+      detected.push("Clear core intuition in your own words");
+    }
+
+    const formulaHint = activeChapter.formulas[0]
+      ? `${activeChapter.formulas[0].name}: ${activeChapter.formulas[0].formula} (${activeChapter.formulas[0].siUnit})`
+      : activeTopic.blocks[0]?.analogy ?? activeTopic.summary;
+
+    const fourStepAnswer = [
+      `1. Core Definition: ${activeTopic.title} — ${activeTopic.summary}`,
+      `2. Key Principle / Formula: ${formulaHint}`,
+      `3. Student Explanation: ${raw}`,
+      `4. Board Exam Conclusion: Always state units/conditions clearly to secure full step-marking.`,
+    ];
+
+    setVoiceEval({
+      detectedPoints: detected,
+      missingKeywords: missing,
+      fourStepAnswer,
+      scoreLabel: detected.length >= 2 ? "Exam-Ready Structure" : "Strong Start",
+    });
+  };
+
+  const chapterQuizzes = activeChapter?.quiz ?? [];
+  const chapterPyqs = activeChapter?.pyqs ?? [];
+
+  const mcqCorrectCount = useMemo(() => {
+    return chapterQuizzes.reduce(
+      (acc, q) => (mcqAnswers[q.id] === q.correctIndex ? acc + 1 : acc),
+      0
+    );
+  }, [chapterQuizzes, mcqAnswers]);
+
+  const minsStr = String(Math.floor(secondsElapsed / 60)).padStart(2, "0");
+  const secsStr = String(secondsElapsed % 60).padStart(2, "0");
+
+  return (
+    <div className="space-y-6">
+      {/* Chapter & Topic Selector Card */}
+      <section className="rounded-3xl bg-white border border-[#F3ECE6] p-5 sm:p-6 shadow-[0_4px_20px_rgba(0,0,0,0.03)] space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-extrabold uppercase tracking-wider text-[#6B7280] mb-1.5">
+              SSC Science Chapter
+            </label>
+            <select
+              value={activeChapter?.id ?? ""}
+              onChange={(e) => setChapterId(e.target.value)}
+              className="w-full rounded-2xl bg-[#FFF8F2] border border-[#F3ECE6] px-4 py-2.5 text-sm font-bold text-[#111827] outline-none"
+            >
+              {availableChapters.map((ch) => (
+                <option key={ch.id} value={ch.id}>
+                  Ch {ch.number}: {ch.title}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-extrabold uppercase tracking-wider text-[#6B7280] mb-1.5">
+              Focus Topic
+            </label>
+            <select
+              value={activeTopic?.id ?? ""}
+              onChange={(e) => setTopicId(e.target.value)}
+              className="w-full rounded-2xl bg-[#FFF8F2] border border-[#F3ECE6] px-4 py-2.5 text-sm font-bold text-[#111827] outline-none"
+            >
+              {(activeChapter?.topics ?? []).map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.number} {t.title}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Mode Switcher Pills */}
+        <div className="flex flex-wrap gap-2 pt-1">
+          {[
+            { id: "mcq" as const, label: "MCQ Mock Test", icon: FileText },
+            { id: "voice" as const, label: "Voice Brain-Dump → 4-Step Answer", icon: Mic },
+            { id: "blocks" as const, label: "Visual Block Builder", icon: Blocks },
+            { id: "viva" as const, label: "Board PYQs & Viva", icon: MessageSquareHeart },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const active = mode === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setMode(tab.id)}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                  active
+                    ? "bg-[#FF8C69] text-white shadow-[0_4px_12px_rgba(255,140,105,0.35)]"
+                    : "bg-[#FFF8F2] text-[#6B7280] border border-[#F3ECE6] hover:text-[#111827]"
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* MODE 1: TIMED MCQ MOCK TEST */}
+      {mode === "mcq" && (
+        <section className="rounded-3xl bg-white border border-[#F3ECE6] p-6 space-y-5 shadow-[0_4px_20px_rgba(0,0,0,0.03)]">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#F3ECE6]">
+            <div>
+              <h2 className="text-lg font-extrabold text-[#111827]">
+                {activeChapter?.title} — Quick Mock Test
+              </h2>
+              <p className="text-xs text-[#6B7280]">
+                {chapterQuizzes.length} Board-style MCQs · Calm, zero-shame feedback
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FFF8F2] border border-[#F3ECE6] text-xs font-bold text-[#111827]">
+                <Clock className="w-3.5 h-3.5 text-[#FF8C69]" />
+                {minsStr}:{secsStr}
+              </span>
+              <button
+                type="button"
+                onClick={() => setTimerRunning((r) => !r)}
+                className="px-3.5 py-1.5 rounded-full bg-[#FFF2EC] text-[#FF8C69] text-xs font-bold cursor-pointer"
+              >
+                {timerRunning ? "Pause Timer" : "Start Timer"}
+              </button>
+            </div>
+          </div>
+
+          {chapterQuizzes.length === 0 ? (
+            <p className="text-sm text-[#6B7280]">
+              No MCQ items in this chapter yet—try the Voice Brain-Dump or Board PYQs tab!
+            </p>
+          ) : (
+            <div className="space-y-4">
+              {chapterQuizzes.map((q, qIdx) => {
+                const chosen = mcqAnswers[q.id];
+                return (
+                  <div
+                    key={q.id}
+                    className="rounded-2xl bg-[#FFF8F2] border border-[#F3ECE6] p-4 space-y-3"
+                  >
+                    <p className="text-sm font-bold text-[#111827]">
+                      Q{qIdx + 1}. {q.question}
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {q.options.map((opt, oIdx) => {
+                        const isSelected = chosen === oIdx;
+                        const isCorrect = q.correctIndex === oIdx;
+                        let style =
+                          "bg-white border-[#F3ECE6] text-[#111827] hover:border-[#FF8C69]";
+                        if (mcqSubmitted) {
+                          if (isCorrect) {
+                            style = "bg-[#ECFDF5] border-[#10B981] text-[#065F46]";
+                          } else if (isSelected && !isCorrect) {
+                            style = "bg-[#FEF2F2] border-[#EF4444] text-[#991B1B]";
+                          }
+                        } else if (isSelected) {
+                          style = "bg-[#FFF2EC] border-[#FF8C69] text-[#111827]";
+                        }
+                        return (
+                          <button
+                            key={oIdx}
+                            type="button"
+                            disabled={mcqSubmitted}
+                            onClick={() =>
+                              setMcqAnswers((prev) => ({ ...prev, [q.id]: oIdx }))
+                            }
+                            className={`text-left rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition-all cursor-pointer ${style}`}
+                          >
+                            {opt}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {mcqSubmitted && (
+                      <p className="text-xs text-[#374151] bg-white rounded-xl p-3 border border-[#F3ECE6]">
+                        <strong className="text-[#FF8C69]">Explanation: </strong>
+                        {q.explanation}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                {mcqSubmitted ? (
+                  <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#ECFDF5] border border-[#10B981]/30 text-xs font-extrabold text-[#065F46]">
+                    <Award className="w-4 h-4" />
+                    What You Got Right: {mcqCorrectCount} / {chapterQuizzes.length}
+                  </div>
+                ) : (
+                  <span className="text-xs text-[#6B7280]">
+                    Answered {Object.keys(mcqAnswers).length} of {chapterQuizzes.length}
+                  </span>
+                )}
+
+                <div className="flex gap-2">
+                  {mcqSubmitted && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMcqAnswers({});
+                        setMcqSubmitted(false);
+                        setSecondsElapsed(0);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#FFF8F2] border border-[#F3ECE6] text-xs font-bold text-[#111827] cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" /> Retake Mock
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMcqSubmitted(true);
+                      setTimerRunning(false);
+                    }}
+                    className="px-6 py-2.5 rounded-full bg-[#FF8C69] hover:bg-[#f07b57] text-white text-xs font-extrabold shadow-[0_4px_12px_rgba(255,140,105,0.35)] cursor-pointer"
+                  >
+                    Submit Mock Test
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* MODE 2: VOICE BRAIN-DUMP -> 4-STEP BOARD ANSWER */}
+      {mode === "voice" && (
+        <section className="rounded-3xl bg-white border border-[#F3ECE6] p-6 space-y-5 shadow-[0_4px_20px_rgba(0,0,0,0.03)]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-extrabold text-[#111827]">
+                Speak Your Answer — We Structure It Into 4 Board Steps
+              </h2>
+              <p className="text-xs text-[#6B7280]">
+                Explain <strong>{activeTopic?.title}</strong> in your own words without worrying about spelling.
+              </p>
+            </div>
+            <select
+              value={voiceLang}
+              onChange={(e) => setVoiceLang(e.target.value as "en-IN" | "en-US")}
+              className="rounded-full bg-[#FFF8F2] border border-[#F3ECE6] px-3 py-1.5 text-xs font-bold text-[#111827]"
+            >
+              <option value="en-IN">English (India)</option>
+              <option value="en-US">English (US)</option>
+            </select>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={toggleVoiceCapture}
+              className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-extrabold cursor-pointer transition-all ${
+                isListening
+                  ? "bg-[#EF4444] text-white animate-pulse"
+                  : "bg-[#FF8C69] text-white shadow-[0_4px_12px_rgba(255,140,105,0.35)]"
+              }`}
+            >
+              {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+              {isListening ? "Stop Recording" : "Start Voice Brain-Dump"}
+            </button>
+            <span className="text-xs text-[#6B7280]">
+              {interimText ? `Hearing: "${interimText}"` : "Or type your rough thoughts below."}
+            </span>
+          </div>
+
+          <textarea
+            rows={4}
+            value={brainDump}
+            onChange={(e) => setBrainDump(e.target.value)}
+            placeholder={`Explain ${activeTopic?.title ?? "the topic"} in simple words…`}
+            className="w-full rounded-2xl bg-[#FFF8F2] border border-[#F3ECE6] p-4 text-sm text-[#111827] outline-none focus:border-[#FF8C69]"
+          />
+
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={evaluateBrainDump}
+              disabled={!brainDump.trim()}
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#111827] hover:bg-[#1F2937] disabled:opacity-40 text-white text-xs font-extrabold cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4 text-[#FF8C69]" />
+              Convert to 4-Step Exam Answer
+            </button>
+          </div>
+
+          {voiceEval && (
+            <div className="rounded-2xl bg-[#FFF8F2] border border-[#F3ECE6] p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#065F46]">
+                  <CheckCircle2 className="w-4 h-4 text-[#10B981]" />
+                  {voiceEval.scoreLabel}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(voiceEval.fourStepAnswer.join("\n"));
+                    setCopiedAnswer(true);
+                    window.setTimeout(() => setCopiedAnswer(false), 1800);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-[#F3ECE6] text-xs font-bold text-[#111827] cursor-pointer"
+                >
+                  {copiedAnswer ? <Check className="w-3.5 h-3.5 text-[#10B981]" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedAnswer ? "Copied" : "Copy 4-Step Answer"}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="rounded-xl bg-[#ECFDF5] border border-[#10B981]/25 p-3.5">
+                  <p className="text-[11px] font-extrabold uppercase text-[#065F46] mb-1">
+                    What You Got Right
+                  </p>
+                  <ul className="text-xs text-[#065F46] list-disc pl-4 space-y-0.5">
+                    {voiceEval.detectedPoints.map((p) => (
+                      <li key={p}>{p}</li>
+                    ))}
+                  </ul>
+                </div>
+                {voiceEval.missingKeywords.length > 0 && (
+                  <div className="rounded-xl bg-[#FFF2EC] border border-[#FF8C69]/30 p-3.5">
+                    <p className="text-[11px] font-extrabold uppercase text-[#9A3412] mb-1">
+                      Bonus Keywords to Add
+                    </p>
+                    <ul className="text-xs text-[#9A3412] list-disc pl-4 space-y-0.5">
+                      {voiceEval.missingKeywords.map((m) => (
+                        <li key={m}>{m}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                {voiceEval.fourStepAnswer.map((step, i) => (
+                  <p
+                    key={i}
+                    className="rounded-xl bg-white border border-[#F3ECE6] p-3 text-xs font-semibold text-[#111827]"
+                  >
+                    {step}
+                  </p>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* MODE 3: VISUAL SENTENCE BLOCK BUILDER */}
+      {mode === "blocks" && (
+        <section className="rounded-3xl bg-white border border-[#F3ECE6] p-6 space-y-5 shadow-[0_4px_20px_rgba(0,0,0,0.03)]">
+          <div>
+            <h2 className="text-lg font-extrabold text-[#111827]">
+              Visual Sentence Block Builder
+            </h2>
+            <p className="text-xs text-[#6B7280]">
+              Tap the cards in logical exam order to assemble a high-scoring answer without blank-page stress.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2.5">
+              <p className="text-xs font-bold uppercase text-[#6B7280]">Available Idea Blocks</p>
+              {scrambledBlocks.map((b) => {
+                const picked = selectedBlockIds.includes(b.id);
+                return (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() =>
+                      setSelectedBlockIds((prev) =>
+                        prev.includes(b.id)
+                          ? prev.filter((id) => id !== b.id)
+                          : [...prev, b.id]
+                      )
+                    }
+                    className={`w-full text-left rounded-2xl border p-3.5 transition-all cursor-pointer ${
+                      picked
+                        ? "bg-[#FFF2EC] border-[#FF8C69] opacity-60"
+                        : "bg-[#FFF8F2] border-[#F3ECE6] hover:border-[#FF8C69]"
+                    }`}
+                  >
+                    <p className="text-xs font-extrabold text-[#FF8C69]">{b.heading}</p>
+                    <p className="text-xs text-[#111827] mt-1 line-clamp-2">{b.text}</p>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="space-y-2.5">
+              <p className="text-xs font-bold uppercase text-[#6B7280]">
+                Your Assembled Answer ({selectedBlockIds.length}/{sentenceBlocks.length})
+              </p>
+              <div className="min-h-[200px] rounded-2xl bg-[#FFF8F2] border border-dashed border-[#E5DDD5] p-4 space-y-2">
+                {selectedBlockIds.length === 0 ? (
+                  <p className="text-xs text-[#6B7280]">
+                    Tap blocks on the left in order (1 → {sentenceBlocks.length}).
+                  </p>
+                ) : (
+                  selectedBlockIds.map((id, idx) => {
+                    const blk = sentenceBlocks.find((s) => s.id === id);
+                    if (!blk) return null;
+                    const inOrder = blk.order === idx + 1;
+                    return (
+                      <div
+                        key={id}
+                        className={`rounded-xl border p-3 text-xs ${
+                          blocksChecked
+                            ? inOrder
+                              ? "bg-[#ECFDF5] border-[#10B981]"
+                              : "bg-[#FEF2F2] border-[#EF4444]"
+                            : "bg-white border-[#F3ECE6]"
+                        }`}
+                      >
+                        <span className="font-extrabold text-[#FF8C69]">
+                          Step {idx + 1}: {blk.heading}
+                        </span>
+                        <p className="text-[#111827] mt-0.5 line-clamp-2">{blk.text}</p>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedBlockIds([]);
+                    setBlocksChecked(false);
+                  }}
+                  className="px-4 py-2 rounded-full bg-[#FFF8F2] border border-[#F3ECE6] text-xs font-bold text-[#111827] cursor-pointer"
+                >
+                  Reset
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBlocksChecked(true)}
+                  disabled={selectedBlockIds.length === 0}
+                  className="px-5 py-2 rounded-full bg-[#FF8C69] text-white text-xs font-extrabold cursor-pointer disabled:opacity-40"
+                >
+                  Check Sequence
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* MODE 4: LOW-PRESSURE VIVA & BOARD PYQS */}
+      {mode === "viva" && (
+        <section className="rounded-3xl bg-white border border-[#F3ECE6] p-6 space-y-5 shadow-[0_4px_20px_rgba(0,0,0,0.03)]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-extrabold text-[#111827]">
+                Low-Pressure Viva &amp; SSC Board PYQs
+              </h2>
+              <p className="text-xs text-[#6B7280]">
+                Practice real board questions with step-by-step marking schemes.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowVivaHint((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FFF2EC] text-[#FF8C69] text-xs font-bold cursor-pointer"
+            >
+              <Lightbulb className="w-3.5 h-3.5" />
+              {showVivaHint ? "Hide Gentle Hint" : "Need a Gentle Hint?"}
+            </button>
+          </div>
+
+          {showVivaHint && activeTopic && (
+            <div className="rounded-2xl bg-[#FFF8F2] border border-[#FF8C69]/30 p-4 text-xs text-[#111827]">
+              <strong>Hint:</strong> Start with the core idea: {activeTopic.summary}
+            </div>
+          )}
+
+          <div className="space-y-3">
+            {chapterPyqs.slice(0, 4).map((pyq) => {
+              const revealed = !!revealedPyqs[pyq.id];
+              return (
+                <div
+                  key={pyq.id}
+                  className="rounded-2xl bg-[#FFF8F2] border border-[#F3ECE6] p-4 space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#F3ECE6] text-[10px] font-extrabold text-[#FF8C69]">
+                      {pyq.examYear} · {pyq.marks} Marks · {pyq.questionType}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setRevealedPyqs((prev) => ({ ...prev, [pyq.id]: !prev[pyq.id] }))
+                      }
+                      className="inline-flex items-center gap-1 text-xs font-bold text-[#111827] hover:text-[#FF8C69] cursor-pointer"
+                    >
+                      {revealed ? "Hide Marking Scheme" : "Reveal Marking Scheme"}
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <p className="text-sm font-bold text-[#111827]">{pyq.question}</p>
+
+                  {revealed && (
+                    <div className="space-y-1.5 pt-2 border-t border-[#F3ECE6]">
+                      {pyq.structuredAnswer.map((ans, idx) => (
+                        <div
+                          key={idx}
+                          className="rounded-xl bg-white border border-[#F3ECE6] p-2.5 flex items-start justify-between gap-2 text-xs"
+                        >
+                          <span className="text-[#111827]">{ans.point}</span>
+                          <span className="px-2 py-0.5 rounded-full bg-[#ECFDF5] text-[#065F46] font-bold shrink-0">
+                            {ans.markAllocation}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <textarea
+            rows={2}
+            value={vivaAnswer}
+            onChange={(e) => setVivaAnswer(e.target.value)}
+            placeholder="Jot down your oral or rough practice answer here…"
+            className="w-full rounded-2xl bg-[#FFF8F2] border border-[#F3ECE6] p-3.5 text-xs text-[#111827] outline-none focus:border-[#FF8C69]"
+          />
+        </section>
+      )}
+    </div>
+  );
+}

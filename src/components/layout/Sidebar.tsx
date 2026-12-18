@@ -13,6 +13,7 @@ import {
   LogOut,
   Settings,
   GraduationCap,
+  FileText,
 } from "lucide-react";
 
 interface NavItem {
@@ -29,6 +30,7 @@ const PRIMARY_NAV: NavItem[] = [
   { href: "/calendar", label: "Calendar & Planner", icon: Calendar, isRoute: true },
   { href: "/focus", label: "Focus Studio", icon: Clock, isRoute: true },
   { href: "/wellbeing", label: "Well-being Mirror", icon: Heart, isRoute: true },
+  { href: "/mock-exam", label: "Mock Exam Studio", icon: FileText, isRoute: true },
   { href: "/rescue", label: "Rescue My Plan", icon: LifeBuoy, isRoute: true },
 ];
 
