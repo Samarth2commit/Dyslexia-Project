@@ -20,6 +20,16 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { SCIENCE1_CHAPTERS, ScienceChapter, ScienceTopic } from "@/data/science1-data";
+import { getSubjectChapters, SSC_SUBJECTS } from "@/data/ssc-syllabus";
+import { buildChapterForStaticSubject } from "@/lib/chapterStudyBuilder";
+import { adaptBackendChapter, fetchBookStructure } from "@/lib/textbook-api";
+import {
+  fetchBackendMockExamHistory,
+  fetchBackendSubjects,
+  generateBackendMockExam,
+  submitBackendMockExam,
+  type BackendSubjectItem,
+} from "@/lib/platform-api";
 
 type ExamMode = "mcq" | "voice" | "blocks" | "viva";
 
@@ -31,10 +41,60 @@ interface StructuredEval {
 }
 
 export function MockExamStudio() {
-  const availableChapters = useMemo(
-    () => SCIENCE1_CHAPTERS.filter((ch) => ch.topics.length > 0),
-    []
-  );
+  const [selectedBookId, setSelectedBookId] = useState<string>("science-1");
+  const [subjectsList, setSubjectsList] = useState<BackendSubjectItem[]>([]);
+  const [dynamicChapters, setDynamicChapters] = useState<ScienceChapter[]>([]);
+  const [examHistory, setExamHistory] = useState<Array<Record<string, unknown>>>([]);
+  const [generatedQuestions, setGeneratedQuestions] = useState<Array<Record<string, unknown>>>([]);
+
+  useEffect(() => {
+    fetchBackendSubjects()
+      .then((items) => {
+        if (items.length > 0) setSubjectsList(items);
+      })
+      .catch(() => {});
+    fetchBackendMockExamHistory()
+      .then((rows) => setExamHistory(rows))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (selectedBookId === "science-1") {
+      setDynamicChapters([]);
+      return;
+    }
+    let active = true;
+    fetchBookStructure(selectedBookId)
+      .then((book) => {
+        if (!active) return;
+        const adapted = (book.chapters || []).map((c) => adaptBackendChapter(c));
+        setDynamicChapters(adapted);
+        if (adapted[0]) setChapterId(adapted[0].id);
+      })
+      .catch(() => {
+        if (!active) return;
+        const subj = SSC_SUBJECTS.find((s) => s.id === selectedBookId);
+        if (subj) {
+          const built = getSubjectChapters(subj)
+            .map((ch) => buildChapterForStaticSubject(selectedBookId, ch.id))
+            .filter((x): x is ScienceChapter => x !== null);
+          setDynamicChapters(built);
+          if (built[0]) setChapterId(built[0].id);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedBookId]);
+
+  const availableChapters = useMemo(() => {
+    if (selectedBookId === "science-1") {
+      return SCIENCE1_CHAPTERS.filter((ch) => ch.topics.length > 0);
+    }
+    return dynamicChapters.length > 0
+      ? dynamicChapters
+      : SCIENCE1_CHAPTERS.filter((ch) => ch.topics.length > 0);
+  }, [selectedBookId, dynamicChapters]);
 
   const [chapterId, setChapterId] = useState<string>(availableChapters[0]?.id ?? "");
   const activeChapter: ScienceChapter = useMemo(
@@ -55,12 +115,24 @@ export function MockExamStudio() {
 
   const startGeneratingExam = () => {
     setExamPhase("generating");
-    window.setTimeout(() => {
-      setMcqAnswers({});
-      setMcqSubmitted(false);
-      setSecondsElapsed(0);
-      setExamPhase("active");
-    }, 900);
+    generateBackendMockExam({
+      book_id: selectedBookId,
+      chapter_number: activeChapter?.number,
+      exam_mode: questionFocus === "quick-5" ? "pyq_sprint" : "chapter",
+      question_count: questionFocus === "quick-5" ? 5 : 8,
+    })
+      .then((res) => {
+        setGeneratedQuestions(res.questions || []);
+      })
+      .catch(() => {
+        setGeneratedQuestions([]);
+      })
+      .finally(() => {
+        setMcqAnswers({});
+        setMcqSubmitted(false);
+        setSecondsElapsed(0);
+        setExamPhase("active");
+      });
   };
 
   // 1. Timed MCQ Mock State
@@ -257,8 +329,42 @@ export function MockExamStudio() {
     });
   };
 
-  const chapterQuizzes = activeChapter?.quiz ?? [];
-  const chapterPyqs = activeChapter?.pyqs ?? [];
+  const chapterQuizzes = useMemo(() => {
+    const backendMcqs = generatedQuestions
+      .filter((q) => q.type === "MCQ" && Array.isArray(q.options))
+      .map((q) => ({
+        id: String(q.id),
+        topicId: activeTopic?.id ?? "",
+        question: String(q.question),
+        options: q.options as string[],
+        correctIndex: Number(q.correct_index ?? 0),
+        explanation: String(q.explanation ?? ""),
+        trickyWords: [] as string[],
+      }));
+    return backendMcqs.length > 0 ? backendMcqs : (activeChapter?.quiz ?? []);
+  }, [generatedQuestions, activeChapter, activeTopic?.id]);
+
+  const chapterPyqs = useMemo(() => {
+    const backendPyqs = generatedQuestions
+      .filter((q) => q.type !== "MCQ")
+      .map((q) => ({
+        id: String(q.id),
+        chapterId: activeChapter?.id ?? "",
+        topicId: "",
+        examYear: String(q.exam_year ?? "Board PYQ"),
+        marks: (Number(q.marks ?? 2) as 1 | 2 | 3 | 5),
+        questionType: "Long Answer" as const,
+        question: String(q.question),
+        structuredAnswer: Array.isArray(q.structured_answer)
+          ? (q.structured_answer as Array<{ point: string; mark_allocation?: string; markAllocation?: string }>).map((pt) => ({
+              point: pt.point,
+              markAllocation: pt.markAllocation ?? pt.mark_allocation ?? "1 Mark",
+            }))
+          : [],
+        verifiedSource: "Maharashtra SSC Board Paper" as const,
+      }));
+    return backendPyqs.length > 0 ? backendPyqs : (activeChapter?.pyqs ?? []);
+  }, [generatedQuestions, activeChapter]);
 
   const mcqCorrectCount = useMemo(() => {
     return chapterQuizzes.reduce(
@@ -286,10 +392,30 @@ export function MockExamStudio() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-extrabold uppercase tracking-wider text-[#6B7280] mb-1.5">
-                SSC Science Chapter
+                Subject / Book
+              </label>
+              <select
+                value={selectedBookId}
+                onChange={(e) => setSelectedBookId(e.target.value)}
+                className="w-full rounded-2xl bg-[#FFF8F2] border border-[#F3ECE6] px-4 py-2.5 text-sm font-bold text-[#111827] outline-none"
+              >
+                {(subjectsList.length > 0
+                  ? subjectsList
+                  : SSC_SUBJECTS.map((s) => ({ book_id: s.id, title: s.name }))
+                ).map((s) => (
+                  <option key={s.book_id} value={s.book_id}>
+                    {s.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-extrabold uppercase tracking-wider text-[#6B7280] mb-1.5">
+                Chapter
               </label>
               <select
                 value={activeChapter?.id ?? ""}
@@ -361,6 +487,29 @@ export function MockExamStudio() {
               <span>Generate Mock Exam</span>
             </button>
           </div>
+
+          {examHistory.length > 0 && (
+            <div className="pt-4 border-t border-[#F3ECE6] space-y-2">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-[#6B7280]">
+                Recent Mock Attempts ({examHistory.length})
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {examHistory.slice(0, 4).map((att, idx) => (
+                  <div
+                    key={String(att.id ?? idx)}
+                    className="rounded-2xl bg-[#FFF8F2] border border-[#F3ECE6] px-4 py-2.5 flex items-center justify-between text-xs"
+                  >
+                    <span className="font-bold text-[#111827] truncate">
+                      {String(att.subject_name ?? att.book_id ?? "Mock Exam")}
+                    </span>
+                    <span className="font-extrabold text-[#2F6B4F] shrink-0">
+                      {String(att.obtained_marks ?? 0)} / {String(att.total_marks ?? 0)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </section>
       )}
 
@@ -574,6 +723,29 @@ export function MockExamStudio() {
                     onClick={() => {
                       setMcqSubmitted(true);
                       setTimerRunning(false);
+                      submitBackendMockExam({
+                        book_id: selectedBookId,
+                        subject_name:
+                          subjectsList.find((s) => s.book_id === selectedBookId)?.title ??
+                          selectedBookId,
+                        exam_mode: "chapter",
+                        questions: chapterQuizzes.map((q) => ({
+                          id: q.id,
+                          chapter_number: activeChapter.number,
+                          chapter_title: activeChapter.title,
+                          type: "MCQ",
+                          marks: 1,
+                          question: q.question,
+                          options: q.options,
+                          correct_index: q.correctIndex,
+                          explanation: q.explanation,
+                        })),
+                        answers: mcqAnswers,
+                        duration_seconds: secondsElapsed,
+                      })
+                        .then(() => fetchBackendMockExamHistory())
+                        .then((rows) => setExamHistory(rows))
+                        .catch(() => {});
                     }}
                     className="px-6 py-2.5 rounded-full bg-[#FF8C69] hover:bg-[#f07b57] text-white text-xs font-extrabold shadow-[0_4px_12px_rgba(255,140,105,0.35)] cursor-pointer"
                   >

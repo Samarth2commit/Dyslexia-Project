@@ -1,8 +1,15 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { SCIENCE1_CHAPTERS } from "@/data/science1-data";
 import { logLearningActivity } from "@/lib/calendarSync";
+import {
+  fetchBackendProgress,
+  syncBackendQuiz,
+  syncBackendTopic,
+} from "@/lib/platform-api";
+
+let hasHydratedScience1 = false;
 
 const STORAGE_KEY = "ssc_10th_science1_progress_v1";
 const PROGRESS_EVENT = "ssc-science1-progress-change";
@@ -93,6 +100,35 @@ export function useScience1Progress() {
   const raw = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const state = parseState(raw);
 
+  useEffect(() => {
+    if (hasHydratedScience1) return;
+    hasHydratedScience1 = true;
+    fetchBackendProgress()
+      .then((prog) => {
+        const current = parseState(getSnapshot());
+        const hasRemoteTopics = prog.completed_topics && prog.completed_topics.length > 0;
+        const hasRemoteQuizzes = prog.quiz_scores && Object.keys(prog.quiz_scores).length > 0;
+        if (!hasRemoteTopics && !hasRemoteQuizzes) return;
+
+        const mappedQuizzes: Record<string, { score: number; total: number }> = {
+          ...current.quizScores,
+        };
+        for (const [cid, q] of Object.entries(prog.quiz_scores || {})) {
+          mappedQuizzes[cid] = { score: q.score, total: q.total };
+        }
+        writeState({
+          ...current,
+          completedTopicIds: hasRemoteTopics
+            ? Array.from(new Set(prog.completed_topics))
+            : current.completedTopicIds,
+          quizScores: mappedQuizzes,
+        });
+      })
+      .catch(() => {
+        // Backend offline; keep localStorage fallback
+      });
+  }, []);
+
   const toggleTopicComplete = useCallback((topicId: string) => {
     const current = parseState(getSnapshot());
     const exists = current.completedTopicIds.includes(topicId);
@@ -104,6 +140,7 @@ export function useScience1Progress() {
       completedTopicIds: nextTopics,
       weakTopicIds: current.weakTopicIds.filter((id) => id !== topicId),
     });
+    syncBackendTopic(topicId, !exists, !exists ? 10 : 0).catch(() => {});
     if (!exists) {
       for (const chap of SCIENCE1_CHAPTERS) {
         const topic = chap.topics.find((t) => t.id === topicId);
@@ -163,6 +200,7 @@ export function useScience1Progress() {
         },
         weakTopicIds: mergedWeak,
       });
+      syncBackendQuiz(chapterId, score, total).catch(() => {});
     },
     []
   );

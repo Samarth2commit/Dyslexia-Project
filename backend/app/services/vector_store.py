@@ -1,8 +1,12 @@
 from __future__ import annotations
 
 import json
+import logging
+import time
 from pathlib import Path
 from typing import Any, Optional
+
+logger = logging.getLogger(__name__)
 
 from app.config import settings
 from app.services.chunker import TextChunk
@@ -47,10 +51,24 @@ def index_chunks(book_id: str, chunks: list[TextChunk]) -> int:
 
     client = _get_supabase_client()
     if client is not None:
-        try:
-            client.table("textbook_chunks").upsert(records).execute()
-        except Exception:
-            pass
+        batch_size = 25
+        for i in range(0, len(records), batch_size):
+            batch = records[i : i + batch_size]
+            for attempt in range(3):
+                try:
+                    client.table("textbook_chunks").upsert(batch, on_conflict="id").execute()
+                    break
+                except Exception as exc:
+                    if attempt == 2:
+                        logger.warning(
+                            "Failed to upsert textbook_chunks batch %d-%d for %s: %s",
+                            i,
+                            i + len(batch),
+                            book_id,
+                            exc,
+                        )
+                    else:
+                        time.sleep(0.5 * (attempt + 1))
 
     # Always write local JSON vector cache as reliable fallback
     _vector_file(book_id).write_text(

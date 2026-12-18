@@ -21,6 +21,8 @@ from app.services.chunker import chunk_pages
 from app.services.llm_engine import answer_rag_question
 from app.services.pdf_parser import detect_chapters, extract_pdf_pages
 from app.services.pipeline import request_pause, run_processing_pipeline
+from app.services.pyq_and_videos import get_pyqs_for_book, get_videos_for_chapter
+from app.services.seed_books import seed_all_core_books
 from app.services.storage import (
     delete_book_artifacts,
     list_book_records,
@@ -239,3 +241,60 @@ def delete_textbook(book_id: str) -> dict[str, str]:
     if not removed:
         raise HTTPException(status_code=404, detail="Textbook not found.")
     return {"status": "deleted", "book_id": book_id}
+
+
+@router.post("/seed-ssc")
+def seed_ssc_books(force: bool = False) -> dict[str, Any]:
+    """Seed and index all 6 core Maharashtra SSC PDFs from backend/data/books/."""
+    return seed_all_core_books(force=force)
+
+
+@router.get("/books/{book_id}/pyqs")
+def get_book_pyqs(
+    book_id: str,
+    chapter_number: int | None = None,
+    year: str | None = None,
+) -> dict[str, Any]:
+    """Return year-wise Board PYQs for a subject, plus available exam years."""
+    all_pyqs = get_pyqs_for_book(book_id)
+    filtered = get_pyqs_for_book(book_id, chapter_number=chapter_number, year=year)
+    years = sorted(
+        {q.get("exam_year", "") for q in all_pyqs if q.get("exam_year")},
+        reverse=True,
+    )
+    return {
+        "book_id": book_id,
+        "years": years,
+        "total": len(filtered),
+        "pyqs": filtered,
+    }
+
+
+@router.get("/books/{book_id}/videos")
+def get_book_videos(
+    book_id: str,
+    chapter_number: int | None = None,
+) -> dict[str, Any]:
+    """Return curated One-Shot YouTube video suggestions for a book or chapter."""
+    record = load_book_record(book_id)
+    if chapter_number is not None:
+        chap_title = ""
+        if record:
+            for c in record.get("chapters", []):
+                if c.get("number") == chapter_number:
+                    chap_title = c.get("title", "")
+                    break
+        return {
+            "book_id": book_id,
+            "chapter_number": chapter_number,
+            "videos": get_videos_for_chapter(book_id, chapter_number, chap_title),
+        }
+
+    chapters = record.get("chapters", []) if record else []
+    by_chapter = {
+        str(c.get("number")): get_videos_for_chapter(
+            book_id, int(c.get("number", 1)), c.get("title", "")
+        )
+        for c in chapters
+    }
+    return {"book_id": book_id, "videos_by_chapter": by_chapter}

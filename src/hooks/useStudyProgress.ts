@@ -1,8 +1,11 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { getSubjectChapters, SSC_SUBJECTS, Subject } from "@/data/ssc-syllabus";
 import { logLearningActivity } from "@/lib/calendarSync";
+import { fetchBackendProgress, syncBackendChapter } from "@/lib/platform-api";
+
+let hasHydratedStudyProgress = false;
 
 const STORAGE_KEY = "ssc_10th_completed_chapters_v1";
 const PROGRESS_EVENT = "ssc-study-progress-change";
@@ -80,6 +83,27 @@ export function useStudyProgress() {
   );
   const completedIds = parseCompletedIds(rawSnapshot);
 
+  useEffect(() => {
+    if (hasHydratedStudyProgress) return;
+    hasHydratedStudyProgress = true;
+    fetchBackendProgress()
+      .then((prog) => {
+        if (!prog.completed_chapters || prog.completed_chapters.length === 0) return;
+        try {
+          window.localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify(Array.from(new Set(prog.completed_chapters)))
+          );
+          window.dispatchEvent(new Event(PROGRESS_EVENT));
+        } catch {
+          // Ignore storage errors
+        }
+      })
+      .catch(() => {
+        // Backend offline; keep localStorage fallback
+      });
+  }, []);
+
   const toggleChapter = useCallback((chapterId: string) => {
     const current = parseCompletedIds(getSnapshot());
     const exists = current.includes(chapterId);
@@ -90,6 +114,7 @@ export function useStudyProgress() {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       window.dispatchEvent(new Event(PROGRESS_EVENT));
+      syncBackendChapter(chapterId, !exists).catch(() => {});
       if (!exists) {
         for (const subj of SSC_SUBJECTS) {
           const match = getSubjectChapters(subj).find((c) => c.id === chapterId);

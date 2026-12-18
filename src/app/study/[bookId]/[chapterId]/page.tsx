@@ -30,8 +30,19 @@ import { MasteryToolkit } from "@/components/science/MasteryToolkit";
 import { TopicVideoPlayer } from "@/components/science/TopicVideoPlayer";
 import { RagTutorDrawer } from "@/components/ingest/RagTutorDrawer";
 import { buildChapterForStaticSubject } from "@/lib/chapterStudyBuilder";
+import {
+  fetchAdaptiveChapter,
+  fetchBookPyqs,
+  fetchBookVideos,
+  fetchChapterVisuals,
+  type AdaptiveReadingResponse,
+  type BookPyqItem,
+  type BookVideoItem,
+  type ChapterVisualsResponse,
+} from "@/lib/platform-api";
+import { SSC_SUBJECTS } from "@/data/ssc-syllabus";
 
-type WorkspaceTab = "notes" | "examples" | "videos";
+type WorkspaceTab = "notes" | "visuals" | "examples" | "videos";
 
 function DynamicChapterWorkspaceContent({
   params,
@@ -44,18 +55,22 @@ function DynamicChapterWorkspaceContent({
     [bookId, chapterId]
   );
   const [book, setBook] = useState<BackendBookStructure | null>(null);
+  const [backendVideos, setBackendVideos] = useState<BookVideoItem[]>([]);
+  const [backendPyqs, setBackendPyqs] = useState<BookPyqItem[]>([]);
+  const [adaptiveData, setAdaptiveData] = useState<AdaptiveReadingResponse | null>(null);
+  const [visualsData, setVisualsData] = useState<ChapterVisualsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (staticChapter) return;
     let active = true;
     fetchBookStructure(bookId)
       .then((data) => {
         if (active) setBook(data);
       })
       .catch((err) => {
-        if (active)
+        if (active && !staticChapter) {
           setError(err instanceof Error ? err.message : "Failed to load chapter.");
+        }
       });
     return () => {
       active = false;
@@ -67,10 +82,66 @@ function DynamicChapterWorkspaceContent({
     [book, chapterId]
   );
 
-  const chapter: ScienceChapter | null = useMemo(
-    () => staticChapter ?? (rawChapter ? adaptBackendChapter(rawChapter) : null),
-    [staticChapter, rawChapter]
-  );
+  const chapter: ScienceChapter | null = useMemo(() => {
+    const base =
+      (rawChapter ? adaptBackendChapter(rawChapter) : null) ?? staticChapter;
+    if (!base) return null;
+    const mappedPyqs =
+      backendPyqs.length > 0
+        ? backendPyqs.map((p) => ({
+            id: p.id,
+            chapterId: p.chapter_id || base.id,
+            topicId: "",
+            examYear: p.exam_year,
+            marks: (p.marks === 1 || p.marks === 2 || p.marks === 3 || p.marks === 5 ? p.marks : 2) as 1 | 2 | 3 | 5,
+            questionType: (p.question_type as "MCQ" | "Scientific Reason" | "Numerical" | "Diagram" | "Long Answer" | "Distinguish Between") || "Long Answer",
+            question: p.question,
+            structuredAnswer: p.structured_answer.map((pt) => ({
+              point: pt.point,
+              markAllocation: pt.mark_allocation,
+            })),
+            verifiedSource: (p.source === "official_paper"
+              ? "Maharashtra SSC Board Paper"
+              : "Balbharati Textbook Exercise") as
+              | "Maharashtra SSC Board Paper"
+              | "Balbharati Textbook Exercise",
+          }))
+        : base.pyqs;
+    return { ...base, pyqs: mappedPyqs };
+  }, [staticChapter, rawChapter, backendPyqs]);
+
+  useEffect(() => {
+    if (!chapter) return;
+    let active = true;
+    fetchBookVideos(bookId, chapter.number)
+      .then((res) => {
+        if (active) setBackendVideos(res.videos);
+      })
+      .catch(() => {});
+    fetchBookPyqs(bookId, chapter.number)
+      .then((res) => {
+        if (active) setBackendPyqs(res.pyqs);
+      })
+      .catch(() => {});
+    fetchAdaptiveChapter(bookId, chapterId)
+      .then((res) => {
+        if (active) setAdaptiveData(res);
+      })
+      .catch(() => {});
+    fetchChapterVisuals(bookId, chapterId)
+      .then((res) => {
+        if (active) setVisualsData(res);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [bookId, chapter?.number]);
+
+  const subjectDisplayName =
+    book?.subject_name ??
+    SSC_SUBJECTS.find((s) => s.id === bookId)?.name ??
+    bookId;
 
   const glossaryMap = useMemo(
     () => (rawChapter ? adaptGlossaryList(rawChapter) : {}),
@@ -115,7 +186,7 @@ function DynamicChapterWorkspaceContent({
     );
   }
 
-  if (!book || !chapter) {
+  if (!chapter) {
     return (
       <main className="mx-auto max-w-3xl px-4 py-16 text-center text-sm font-semibold text-[#6B7280]">
         Loading chapter workspace...
@@ -138,7 +209,7 @@ function DynamicChapterWorkspaceContent({
           className="inline-flex items-center gap-2 text-sm font-bold text-[#4B5563] hover:text-[#111827]"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Back to {book.subject_name}</span>
+          <span>Back to {subjectDisplayName}</span>
         </Link>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -288,6 +359,7 @@ function DynamicChapterWorkspaceContent({
           <div className="flex flex-wrap gap-2">
             {[
               { id: "notes", label: "Adaptive Notes", icon: BookOpen },
+              { id: "visuals", label: "Diagram & Visuals", icon: Rocket },
               {
                 id: "examples",
                 label: `Solved Examples (${activeTopic.solvedExamples.length})`,
@@ -315,12 +387,62 @@ function DynamicChapterWorkspaceContent({
           </div>
 
           {workspaceTab === "notes" && (
-            <AdaptiveReader
-              blocks={activeTopic.blocks}
-              highlightWords={highlightWords}
-              extraTrickyWords={glossaryMap}
-              onSelectTrickyWord={setActiveTrickyWord}
-            />
+            <div className="space-y-4">
+              {adaptiveData?.revision_summary && adaptiveData.revision_summary.length > 0 && (
+                <div className="rounded-2xl bg-[#EDF6FD] border border-[#C6DDF0] p-4 space-y-1.5">
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-[#1E5F8F]">
+                    3-Point Quick Revision Summary
+                  </p>
+                  <ul className="space-y-1 text-xs text-[#111827]">
+                    {adaptiveData.revision_summary.map((pt, i) => (
+                      <li key={i}>• {pt}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <AdaptiveReader
+                blocks={
+                  adaptiveData?.chunks && adaptiveData.chunks.length > 0 && activeTopic.blocks.length <= 2
+                    ? adaptiveData.chunks.map((c, idx) => ({
+                        id: `${activeTopic.id}-ai-${idx}`,
+                        heading: c.heading,
+                        text: c.text,
+                        analogy: c.analogy,
+                      }))
+                    : activeTopic.blocks
+                }
+                highlightWords={highlightWords}
+                extraTrickyWords={glossaryMap}
+                onSelectTrickyWord={setActiveTrickyWord}
+              />
+            </div>
+          )}
+
+          {workspaceTab === "visuals" && (
+            <div className="rounded-3xl bg-white border border-[#F0E8E0] p-6 space-y-4">
+              <div>
+                <h3 className="text-base font-extrabold text-[#111827]">
+                  {visualsData?.title ?? `${chapter.title} — Concept Flow`}
+                </h3>
+                <p className="text-xs text-[#6B7280] mt-1">
+                  {visualsData?.caption ?? "Step-by-step visual breakdown grounded in your textbook."}
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {(visualsData?.steps ?? []).map((st) => (
+                  <div
+                    key={st.step}
+                    className="rounded-2xl bg-[#FFF8F2] border border-[#F3ECE6] p-4 space-y-1"
+                  >
+                    <span className="inline-block rounded-full bg-[#FF8C69] text-white px-2.5 py-0.5 text-[11px] font-extrabold">
+                      Step {st.step}
+                    </span>
+                    <h4 className="text-sm font-bold text-[#111827]">{st.label}</h4>
+                    <p className="text-xs text-[#4B5563] leading-relaxed">{st.detail}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
           )}
 
           {workspaceTab === "examples" && (
@@ -339,7 +461,20 @@ function DynamicChapterWorkspaceContent({
 
           {workspaceTab === "videos" && (
             <TopicVideoPlayer
-              videos={activeTopic.youtubeVideos}
+              videos={
+                backendVideos.length > 0
+                  ? backendVideos.map((v) => ({
+                      id: v.id,
+                      title: v.title,
+                      channel: v.channel,
+                      duration: v.duration,
+                      videoId: v.youtube_id || null,
+                      videoUrl: v.youtube_id
+                        ? `https://www.youtube.com/watch?v=${v.youtube_id}`
+                        : `https://www.youtube.com/results?search_query=${encodeURIComponent(v.search_query || v.title)}`,
+                    }))
+                  : activeTopic.youtubeVideos
+              }
               topicTitle={activeTopic.title}
               topicId={activeTopic.id}
             />
@@ -421,7 +556,7 @@ function DynamicChapterWorkspaceContent({
         open={tutorOpen}
         onClose={() => setTutorOpen(false)}
         bookId={bookId}
-        bookTitle={book.subject_name}
+        bookTitle={subjectDisplayName}
         chapterId={chapter.id}
       />
     </main>

@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { SCIENCE1_CHAPTERS } from "@/data/science1-data";
 import { BACKEND_URL } from "@/lib/textbook-api";
+import { fetchBackendCompanionHistory } from "@/lib/platform-api";
 import { buildOfflineCompanionAnswer } from "@/lib/companionFallback";
 import type {
   CompanionContext,
@@ -88,6 +89,32 @@ export function useCompanion() {
   }>({});
 
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
+  const hydratedHistoryRef = useRef(false);
+
+  useEffect(() => {
+    if (hydratedHistoryRef.current) return;
+    hydratedHistoryRef.current = true;
+    fetchBackendCompanionHistory(undefined, 30)
+      .then((rows) => {
+        if (!rows || rows.length === 0) return;
+        const mapped: CompanionMessage[] = rows.map((r) => {
+          const p = (r.payload || {}) as Record<string, unknown>;
+          return {
+            id: r.id,
+            role: r.role,
+            content: r.content,
+            timestamp: r.created_at,
+            analogy: typeof p.analogy === "string" ? p.analogy : undefined,
+            formulaBlock: (p.formula_block as CompanionMessage["formulaBlock"]) ?? null,
+            citations: Array.isArray(p.citations) ? (p.citations as CompanionMessage["citations"]) : undefined,
+            followUps: Array.isArray(p.follow_up_questions) ? (p.follow_up_questions as string[]) : undefined,
+            offlineFallback: Boolean(p.offline_fallback),
+          };
+        });
+        writeMessages(mapped);
+      })
+      .catch(() => {});
+  }, []);
 
   // Auto-detect page/subject/chapter context from URL pathname
   const context: CompanionContext = useMemo(() => {

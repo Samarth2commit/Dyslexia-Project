@@ -6,6 +6,7 @@ from typing import Any
 
 from app.config import settings
 from app.schemas import BookSummaryItem, ChapterSchema, JobStatusResponse
+from app.services.supabase_client import get_supabase_client
 from app.services.vector_store import delete_vectors
 
 
@@ -22,6 +23,25 @@ def save_book_record(record: dict[str, Any]) -> None:
     _book_file(book_id).write_text(
         json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8"
     )
+    client = get_supabase_client()
+    if client is not None:
+        try:
+            client.table("textbooks").upsert(
+                {
+                    "id": book_id,
+                    "subject_name": record.get("subject_name", book_id),
+                    "grade": record.get("grade", "10th SSC"),
+                    "board": record.get("board", "Maharashtra State Board"),
+                    "doc_type": record.get("doc_type", "textbook"),
+                    "total_pages": record.get("total_pages", 0),
+                    "status": record.get("status", "uploaded"),
+                    "detected_chapters": record.get("detected_chapters", []),
+                    "structure": record,
+                },
+                on_conflict="id",
+            ).execute()
+        except Exception:
+            pass
 
 
 def load_book_record(book_id: str) -> dict[str, Any] | None:
@@ -93,6 +113,23 @@ def upsert_chapter_in_book(book_id: str, chapter: ChapterSchema) -> None:
     record["chapters"] = chapters
     save_book_record(record)
 
+    client = get_supabase_client()
+    if client is not None:
+        try:
+            client.table("textbook_chapters").upsert(
+                {
+                    "id": f"{book_id}-ch{chapter.number}",
+                    "book_id": book_id,
+                    "chapter_number": chapter.number,
+                    "title": chapter.title,
+                    "subtitle": chapter.subtitle,
+                    "chapter_json": chap_dict,
+                },
+                on_conflict="id",
+            ).execute()
+        except Exception:
+            pass
+
 
 def delete_book_artifacts(book_id: str) -> bool:
     deleted = False
@@ -105,4 +142,10 @@ def delete_book_artifacts(book_id: str) -> bool:
             path.unlink()
             deleted = True
     delete_vectors(book_id)
+    client = get_supabase_client()
+    if client is not None:
+        try:
+            client.table("textbooks").delete().eq("id", book_id).execute()
+        except Exception:
+            pass
     return deleted

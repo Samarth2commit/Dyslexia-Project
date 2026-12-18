@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal, Optional
@@ -14,6 +15,7 @@ from app.services.llm_engine import (
     _call_gemini_text,
     _extract_json_object,
 )
+from app.services.state_store import list_records, upsert_record
 from app.services.storage import list_book_records
 from app.services.vector_store import query_similar_chunks
 
@@ -34,6 +36,7 @@ class CompanionAskRequest(BaseModel):
     scope: Literal["topic", "chapter", "all_books"] = "chapter"
     mode: Literal["simple", "in_depth"] = "simple"
     chat_history: list[ChatHistoryItem] = Field(default_factory=list)
+    student_id: str = "default"
 
 
 class FormulaBlock(BaseModel):
@@ -183,7 +186,7 @@ Return ONLY valid JSON:
         if mood not in ("explaining", "celebrating", "encouraging"):
             mood = "explaining"
 
-        return CompanionAskResponse(
+        resp = CompanionAskResponse(
             answer=str(parsed.get("answer", "")),
             analogy=str(parsed.get("analogy", "")),
             formula_block=formula_obj,
@@ -200,7 +203,7 @@ Return ONLY valid JSON:
             offline_fallback=False,
         )
     except (RateLimitPausedError, Exception):
-        return CompanionAskResponse(
+        resp = CompanionAskResponse(
             answer=retrieved[0]["content"][:400].strip(),
             analogy="Rate limit cooldown — showing the closest Balbharati textbook passage directly.",
             mascot_mood="encouraging",
@@ -213,25 +216,65 @@ Return ONLY valid JSON:
             offline_fallback=True,
         )
 
+    now_iso = datetime.now(timezone.utc).isoformat()
+    upsert_record(
+        "companion_messages",
+        {
+            "id": f"msg-u-{uuid.uuid4().hex[:8]}",
+            "student_id": req.student_id,
+            "book_id": req.book_id,
+            "chapter_number": req.chapter_number,
+            "role": "user",
+            "content": req.question,
+            "payload": {},
+            "created_at": now_iso,
+        },
+    )
+    upsert_record(
+        "companion_messages",
+        {
+            "id": f"msg-a-{uuid.uuid4().hex[:8]}",
+            "student_id": req.student_id,
+            "book_id": req.book_id,
+            "chapter_number": req.chapter_number,
+            "role": "assistant",
+            "content": resp.answer,
+            "payload": resp.model_dump(),
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        },
+    )
+    return resp
+
+
+@router.get("/history")
+def get_companion_history(
+    student_id: str = "default",
+    book_id: Optional[str] = None,
+    limit: int = 50,
+) -> list[dict]:
+    """Return persisted Sparky companion messages ordered chronologically."""
+    filters: dict = {"student_id": student_id}
+    if book_id:
+        filters["book_id"] = book_id
+    return list_records(
+        "companion_messages",
+        filters=filters,
+        order_by="created_at",
+        desc=False,
+        limit=limit,
+    )
+
 
 @router.post("/feedback")
 def submit_companion_feedback(req: CompanionFeedbackRequest) -> dict[str, str]:
-    fb_path: Path = settings.DATA_DIR / "companion_feedback.json"
-    existing: list[dict] = []
-    if fb_path.exists():
-        try:
-            existing = json.loads(fb_path.read_text(encoding="utf-8"))
-        except Exception:
-            existing = []
-    existing.append(
+    upsert_record(
+        "companion_feedback",
         {
+            "id": f"fb-{req.message_id}",
             "message_id": req.message_id,
             "rating": req.rating,
-            "comment": req.comment,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-        }
-    )
-    fb_path.write_text(
-        json.dumps(existing, ensure_ascii=False, indent=2), encoding="utf-8"
+            "comment": req.comment or "",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        },
     )
     return {"status": "recorded", "message_id": req.message_id}

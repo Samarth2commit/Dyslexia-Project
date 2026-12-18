@@ -7,6 +7,11 @@ import { PlannerTimeline } from "@/components/planner/PlannerTimeline";
 import { AlarmModal } from "@/components/planner/AlarmModal";
 import { usePlannerAlarms } from "@/hooks/usePlannerAlarms";
 import { DEFAULT_PLANNER_CONFIG, DEFAULT_SCHEDULE, PLANNER_CONFIG_KEY, PLANNER_SCHEDULE_KEY, generateBalancedSchedule, durationMinutes } from "@/lib/plannerEngine";
+import {
+  fetchBackendPlannerTasks,
+  generateSmartPlanner,
+  updateBackendPlannerTask,
+} from "@/lib/platform-api";
 import { PlannerConfig, ScheduleBlock } from "@/types/planner";
 
 function minutesLabel(minutes: number) {
@@ -32,6 +37,34 @@ export default function PlannerPage() {
       } catch {}
       setHydrated(true);
     });
+
+    fetchBackendPlannerTasks()
+      .then((tasks) => {
+        if (!tasks || tasks.length === 0) return;
+        setBlocks((prev) => {
+          const existingIds = new Set(prev.map((b) => b.id));
+          const extra: ScheduleBlock[] = tasks
+            .filter((t) => !existingIds.has(t.id))
+            .map((t) => {
+              const [hh, mm] = (t.start_time || "09:00").split(":").map(Number);
+              const startMins = (hh || 9) * 60 + (mm || 0);
+              const endMins = startMins + (t.duration_minutes || 45);
+              const endStr = `${String(Math.floor(endMins / 60) % 24).padStart(2, "0")}:${String(endMins % 60).padStart(2, "0")}`;
+              return {
+                id: t.id,
+                title: t.title,
+                start: t.start_time || "09:00",
+                end: endStr,
+                category: "Study",
+                done: t.completed,
+                subject: t.subject_id,
+                tag: t.tag,
+              };
+            });
+          return extra.length > 0 ? [...prev, ...extra] : prev;
+        });
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -61,6 +94,19 @@ export default function PlannerPage() {
   const saveConfig = (next: PlannerConfig) => {
     setConfig(next);
     setBlocks(generateBalancedSchedule(next));
+    generateSmartPlanner({ daily_hours: 2.5 }).catch(() => {});
+  };
+
+  const handleBlocksChange = (nextBlocks: ScheduleBlock[]) => {
+    setBlocks(nextBlocks);
+    for (const b of nextBlocks) {
+      if (b.id.startsWith("task-")) {
+        const prev = blocks.find((p) => p.id === b.id);
+        if (prev && prev.done !== b.done) {
+          updateBackendPlannerTask(b.id, { completed: b.done }).catch(() => {});
+        }
+      }
+    }
   };
 
   const reset = () => {
@@ -113,7 +159,7 @@ export default function PlannerPage() {
         <button onClick={reset} className="rounded-xl bg-white px-4 py-2 text-sm font-bold">Reset to Default Example</button>
       </div>
       <section className="mt-4">
-        <PlannerTimeline blocks={blocks} onChange={setBlocks} />
+        <PlannerTimeline blocks={blocks} onChange={handleBlocksChange} />
       </section>
     </main>
   );

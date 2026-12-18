@@ -14,6 +14,10 @@ import {
   listUploadedBooks,
   type BookSummaryItem,
 } from "@/lib/textbook-api";
+import {
+  fetchBackendLibrary,
+  type BackendSubjectItem,
+} from "@/lib/platform-api";
 import { useStudyProgress } from "@/hooks/useStudyProgress";
 import { SortOption, StudyFilterBar } from "@/components/study/StudyFilterBar";
 import { SubjectCard } from "@/components/study/SubjectCard";
@@ -58,6 +62,7 @@ function StudyPageContent() {
   const sparky = useSparkyCompanion();
 
   const [uploadedBooks, setUploadedBooks] = useState<BookSummaryItem[]>([]);
+  const [libraryItems, setLibraryItems] = useState<Record<string, BackendSubjectItem>>({});
 
   useEffect(() => {
     let active = true;
@@ -68,6 +73,16 @@ function StudyPageContent() {
       .catch(() => {
         // Backend optional; silently ignore if FastAPI is not running
       });
+
+    fetchBackendLibrary()
+      .then((items) => {
+        if (!active) return;
+        const map: Record<string, BackendSubjectItem> = {};
+        for (const item of items) map[item.book_id] = item;
+        setLibraryItems(map);
+      })
+      .catch(() => {});
+
     return () => {
       active = false;
     };
@@ -197,18 +212,21 @@ function StudyPageContent() {
           {filteredAndSortedSubjects.map((subject) => {
             const { completedCount, totalCount, percentage } =
               getSubjectProgress(subject);
+            const liveLib = libraryItems[subject.id];
+            const displayPct = liveLib ? Math.max(percentage, liveLib.completion_percentage) : percentage;
+            const displayTotal = liveLib && liveLib.chapter_count > 0 ? liveLib.chapter_count : totalCount;
             return (
               <SubjectCard
                 key={subject.id}
                 subject={subject}
                 completedCount={completedCount}
-                totalCount={totalCount}
-                percentage={percentage}
+                totalCount={displayTotal}
+                percentage={displayPct}
                 onSelect={(subj) => {
                   if (subj.id === "science-1") {
                     router.push("/study/science-1");
                   } else {
-                    setSelectedSubject(subj);
+                    router.push(`/study/${subj.id}`);
                   }
                 }}
               />

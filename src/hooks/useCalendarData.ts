@@ -23,6 +23,14 @@ import {
   getTodayKey,
   logLearningActivity,
 } from "@/lib/calendarSync";
+import {
+  createBackendDeadline,
+  deleteBackendDeadline,
+  fetchBackendDeadlines,
+  updateBackendDeadline,
+} from "@/lib/platform-api";
+
+let hasHydratedDeadlines = false;
 
 interface CalendarStoreSnapshot {
   logs: LearningLogEntry[];
@@ -114,6 +122,25 @@ export function useCalendarData() {
   useEffect(() => {
     ensureSeededCalendarData(getTodayKey());
     window.dispatchEvent(new Event(CALENDAR_EVENT));
+
+    if (hasHydratedDeadlines) return;
+    hasHydratedDeadlines = true;
+    fetchBackendDeadlines()
+      .then((remote) => {
+        if (!remote || remote.length === 0) return;
+        const mapped: DeadlineItem[] = remote.map((d) => ({
+          id: d.id,
+          title: d.title,
+          type: "test",
+          subject: d.subject_id,
+          dueDate: d.due_date,
+          priority: d.priority,
+          completed: d.completed,
+          notes: d.notes,
+        }));
+        writeJson(CALENDAR_DEADLINES_KEY, mapped);
+      })
+      .catch(() => {});
   }, []);
 
   const streak = useMemo(
@@ -139,22 +166,43 @@ export function useCalendarData() {
   const addDeadline = useCallback(
     (item: Omit<DeadlineItem, "id" | "completed">) => {
       const current = getClientSnapshot().deadlines;
+      const tempId = `dl-${Date.now()}`;
       const next: DeadlineItem = {
         ...item,
-        id: `dl-${Date.now()}`,
+        id: tempId,
         completed: false,
       };
       writeJson(CALENDAR_DEADLINES_KEY, [...current, next]);
+
+      createBackendDeadline({
+        title: item.title,
+        subject_id: item.subject || "general",
+        due_date: item.dueDate,
+        priority: item.priority,
+        notes: item.notes,
+      })
+        .then((created) => {
+          const latest = getClientSnapshot().deadlines;
+          writeJson(
+            CALENDAR_DEADLINES_KEY,
+            latest.map((d) => (d.id === tempId ? { ...d, id: created.id } : d))
+          );
+        })
+        .catch(() => {});
     },
     []
   );
 
   const toggleDeadline = useCallback((id: string) => {
     const current = getClientSnapshot().deadlines;
+    const target = current.find((d) => d.id === id);
     writeJson(
       CALENDAR_DEADLINES_KEY,
       current.map((d) => (d.id === id ? { ...d, completed: !d.completed } : d))
     );
+    if (target) {
+      updateBackendDeadline(id, { completed: !target.completed }).catch(() => {});
+    }
   }, []);
 
   const deleteDeadline = useCallback((id: string) => {
@@ -163,6 +211,7 @@ export function useCalendarData() {
       CALENDAR_DEADLINES_KEY,
       current.filter((d) => d.id !== id)
     );
+    deleteBackendDeadline(id).catch(() => {});
   }, []);
 
   const updateDayBlocks = useCallback(

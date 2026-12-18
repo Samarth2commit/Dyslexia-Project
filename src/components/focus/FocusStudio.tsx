@@ -18,6 +18,10 @@ import {
 } from "lucide-react";
 import { SSC_SUBJECTS } from "@/data/ssc-syllabus";
 import { logLearningActivity } from "@/lib/calendarSync";
+import {
+  fetchBackendFocusSessions,
+  logBackendFocusSession,
+} from "@/lib/platform-api";
 import { FocusTree } from "@/components/focus/FocusTree";
 
 type AmbientSound = "silent" | "soft-rain" | "pink-noise" | "warm-lofi";
@@ -97,6 +101,16 @@ export function FocusStudio() {
   const audioCtxRef = useRef<AudioContext | null>(null);
   const sourceNodesRef = useRef<AudioNode[]>([]);
   const gainNodeRef = useRef<GainNode | null>(null);
+
+  useEffect(() => {
+    fetchBackendFocusSessions()
+      .then((res) => {
+        if (res.total_minutes > 0) {
+          setFocusHours(Number((res.total_minutes / 60).toFixed(2)));
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     try {
@@ -218,6 +232,12 @@ export function FocusStudio() {
             minutesSpent: blockMinutes,
             source: "planner_block",
           });
+          logBackendFocusSession({
+            subject_id: selectedSubject,
+            chapter_title: taskInput.trim() || "Deep Focus Block",
+            duration_minutes: blockMinutes,
+            completed: true,
+          }).catch(() => {});
           if (bellOn) {
             try {
               const ctx = audioCtxRef.current || new AudioContext();

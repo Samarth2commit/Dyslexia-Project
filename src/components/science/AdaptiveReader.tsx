@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { BookMarked, Eye, FlaskConical, HelpCircle, Lightbulb, Sparkles, Type, Volume2, VolumeX } from "lucide-react";
 import { AdaptiveBlock, TextbookCallout, TRICKY_WORDS, TrickyWord } from "@/data/science1-data";
+import { generateBackendTts } from "@/lib/platform-api";
+import { BACKEND_URL } from "@/lib/textbook-api";
 
 interface AdaptiveReaderProps {
   blocks: AdaptiveBlock[];
@@ -68,17 +70,53 @@ export function AdaptiveReader({
   const [activeBlockId, setActiveBlockId] = useState<string | null>(null);
   const [isReadingAll, setIsReadingAll] = useState(false);
   const [readingBlockId, setReadingBlockId] = useState<string | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const stopAnyAudio = () => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+      audioRef.current = null;
+    }
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+  };
+
+  const playWithTtsOrFallback = (text: string, onEnd: () => void) => {
+    generateBackendTts({ text, rate: "-10%" })
+      .then((res) => {
+        const audio = new Audio(`${BACKEND_URL}${res.audio_url}`);
+        audioRef.current = audio;
+        audio.onended = onEnd;
+        audio.onerror = onEnd;
+        audio.play().catch(() => {
+          onEnd();
+        });
+      })
+      .catch(() => {
+        if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+          onEnd();
+          return;
+        }
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.rate = 0.85;
+        utterance.lang = "en-IN";
+        utterance.onend = onEnd;
+        utterance.onerror = onEnd;
+        window.speechSynthesis.speak(utterance);
+      });
+  };
 
   const handleReadAloud = () => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     if (isReadingAll) {
-      window.speechSynthesis.cancel();
+      stopAnyAudio();
       setIsReadingAll(false);
       setReadingBlockId(null);
       return;
     }
 
-    window.speechSynthesis.cancel();
+    stopAnyAudio();
     setReadingBlockId(null);
     const plainText = blocks
       .map((b) => {
@@ -90,24 +128,18 @@ export function AdaptiveReader({
       })
       .join(" ");
 
-    const utterance = new SpeechSynthesisUtterance(plainText);
-    utterance.rate = 0.85;
-    utterance.lang = "en-IN";
-    utterance.onend = () => setIsReadingAll(false);
-    utterance.onerror = () => setIsReadingAll(false);
     setIsReadingAll(true);
-    window.speechSynthesis.speak(utterance);
+    playWithTtsOrFallback(plainText, () => setIsReadingAll(false));
   };
 
   const handleReadBlock = (block: AdaptiveBlock) => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     if (readingBlockId === block.id) {
-      window.speechSynthesis.cancel();
+      stopAnyAudio();
       setReadingBlockId(null);
       return;
     }
 
-    window.speechSynthesis.cancel();
+    stopAnyAudio();
     setIsReadingAll(false);
     const parts = [
       block.heading ? `${block.heading}.` : "",
@@ -115,13 +147,8 @@ export function AdaptiveReader({
       block.derivationSteps ? block.derivationSteps.map(stripTokens).join(". ") : "",
       `Everyday analogy: ${stripTokens(block.analogy)}`,
     ];
-    const utterance = new SpeechSynthesisUtterance(parts.filter(Boolean).join(" "));
-    utterance.rate = 0.85;
-    utterance.lang = "en-IN";
-    utterance.onend = () => setReadingBlockId(null);
-    utterance.onerror = () => setReadingBlockId(null);
     setReadingBlockId(block.id);
-    window.speechSynthesis.speak(utterance);
+    playWithTtsOrFallback(parts.filter(Boolean).join(" "), () => setReadingBlockId(null));
   };
 
   const renderBlockText = (rawText: string) => {

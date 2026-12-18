@@ -18,6 +18,10 @@ import {
 } from "lucide-react";
 import { useCalendarData } from "@/hooks/useCalendarData";
 import { MascotAvatar } from "@/components/companion/MascotAvatar";
+import {
+  createBackendWellbeingCheckin,
+  fetchBackendWellbeingCheckins,
+} from "@/lib/platform-api";
 
 type MoodLevel = "rough" | "low" | "okay" | "good" | "great";
 type StudyLoad = "Light" | "Some" | "Heavy";
@@ -111,6 +115,22 @@ export function WellbeingMirror() {
     }
   });
   const [journalSaved, setJournalSaved] = useState(false);
+  const [aiAdvice, setAiAdvice] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetchBackendWellbeingCheckins()
+      .then((rows) => {
+        if (!rows || rows.length === 0) return;
+        const latest = rows[0];
+        if (typeof latest.ai_advice === "string" && latest.ai_advice) {
+          setAiAdvice(latest.ai_advice);
+        }
+        if (typeof latest.note === "string" && latest.note && !journalText) {
+          setJournalText(latest.note);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // 1-Minute Guided Breathing Reset
   const [breathingActive, setBreathingActive] = useState(false);
@@ -157,6 +177,16 @@ export function WellbeingMirror() {
       window.localStorage.setItem(JOURNAL_STORAGE_KEY, journalText);
       setJournalSaved(true);
       window.setTimeout(() => setJournalSaved(false), 2000);
+      createBackendWellbeingCheckin({
+        mood,
+        energy: mood === "rough" || mood === "low" ? 2 : 4,
+        stress: mood === "rough" ? 4 : mood === "low" ? 3 : 2,
+        note: journalText,
+      })
+        .then((res) => {
+          if (res.ai_advice) setAiAdvice(res.ai_advice);
+        })
+        .catch(() => {});
     } catch {
       // ignore
     }
@@ -466,7 +496,7 @@ export function WellbeingMirror() {
 
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-[#2E8B57]">
-              {journalSaved ? "Saved locally ✓" : ""}
+              {journalSaved ? "Saved & synced ✓" : ""}
             </span>
             <button
               type="button"
@@ -476,6 +506,15 @@ export function WellbeingMirror() {
               Save Private Note
             </button>
           </div>
+
+          {aiAdvice && (
+            <div className="rounded-2xl bg-[#F3EFFD] border border-[#D8CEF6] p-4 space-y-1">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-[#533BA6]">
+                Sparky&apos;s Gentle Study Note
+              </p>
+              <p className="text-sm text-[#1F2937] leading-relaxed">{aiAdvice}</p>
+            </div>
+          )}
         </section>
 
         <div className="lg:col-span-5 space-y-5">

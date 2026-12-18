@@ -1,6 +1,10 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import {
+  fetchBackendSettings,
+  updateBackendSettings,
+} from "@/lib/platform-api";
 
 export type AppTheme = "warm" | "dark";
 export type DyslexiaFontChoice = "lexend" | "atkinson";
@@ -37,8 +41,9 @@ export function ThemeAndAccessibilityProvider({
   const [sidebarExpanded, setSidebarExpanded] = useState<boolean>(false);
   const [mobileNavOpen, setMobileNavOpen] = useState<boolean>(false);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
+  const hydratedSettingsRef = useRef(false);
 
-  // Hydrate saved preferences once on mount
+  // Hydrate saved preferences once on mount (backend first, localStorage fallback)
   useEffect(() => {
     try {
       const savedTheme = window.localStorage.getItem("ssc_theme") as AppTheme | null;
@@ -56,6 +61,20 @@ export function ThemeAndAccessibilityProvider({
     } catch {
       // ignore storage errors
     }
+
+    fetchBackendSettings()
+      .then((s) => {
+        if (s.theme === "warm" || s.theme === "dark") setTheme(s.theme);
+        if (typeof s.dyslexic_mode === "boolean") setDyslexicMode(s.dyslexic_mode);
+        if (s.dyslexia_font === "lexend" || s.dyslexia_font === "atkinson") {
+          setDyslexiaFont(s.dyslexia_font);
+        }
+        if (typeof s.sidebar_expanded === "boolean") setSidebarExpanded(s.sidebar_expanded);
+      })
+      .catch(() => {})
+      .finally(() => {
+        hydratedSettingsRef.current = true;
+      });
   }, []);
 
   // Sync attributes onto <html> so CSS tokens & typography apply across ALL routes and modals
@@ -72,6 +91,15 @@ export function ThemeAndAccessibilityProvider({
       window.localStorage.setItem("ssc_sidebar_expanded", String(sidebarExpanded));
     } catch {
       // ignore
+    }
+
+    if (hydratedSettingsRef.current) {
+      updateBackendSettings({
+        theme,
+        dyslexic_mode: dyslexicMode,
+        dyslexia_font: dyslexiaFont,
+        sidebar_expanded: sidebarExpanded,
+      }).catch(() => {});
     }
   }, [theme, dyslexicMode, dyslexiaFont, sidebarExpanded]);
 

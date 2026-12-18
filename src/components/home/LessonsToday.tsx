@@ -4,6 +4,7 @@ import Link from "next/link";
 import { BookOpen, ChevronRight, FlaskConical, Sigma } from "lucide-react";
 import { LESSONS_TODAY, LessonItem } from "@/data/ssc-syllabus";
 import { getChapterRoute } from "@/lib/chapterStudyBuilder";
+import type { BackendPlannerTask } from "@/lib/platform-api";
 
 function SubjectMiniIcon({ subjectId }: { subjectId: string }) {
   if (subjectId === "algebra" || subjectId === "geometry") {
@@ -15,7 +16,25 @@ function SubjectMiniIcon({ subjectId }: { subjectId: string }) {
   return <BookOpen className="h-3.5 w-3.5" strokeWidth={2.2} />;
 }
 
-export function LessonsToday() {
+export function LessonsToday({ tasksToday = [] }: { tasksToday?: BackendPlannerTask[] }) {
+  const displayLessons: LessonItem[] =
+    tasksToday.length > 0
+      ? tasksToday.map((t) => ({
+          id: t.id,
+          subjectId: t.subject_id || "science-1",
+          chapterId: t.chapter_id || "sci1-1",
+          timeSlot: `${t.start_time} (${t.duration_minutes} min)`,
+          gradeLabel: "Grade 10 SSC",
+          title: t.title,
+          subjectLabel: (t.subject_id || "STUDY").toUpperCase(),
+          subjectBadgeBg: "#EDF6FD",
+          subjectBadgeText: "#1E5F8F",
+          tag: (t.tag === "PRACTICE" || t.tag === "REVISION" ? t.tag : "CHAPTER") as LessonItem["tag"],
+          tagBg: "#E9F7EF",
+          tagText: "#237A4B",
+        }))
+      : LESSONS_TODAY;
+
   return (
     <section aria-label="Lessons scheduled for today" className="space-y-4">
       <div className="flex items-center justify-between">
@@ -32,7 +51,7 @@ export function LessonsToday() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {LESSONS_TODAY.map((lesson: LessonItem) => (
+        {displayLessons.map((lesson: LessonItem) => (
           <Link
             key={lesson.id}
             href={getChapterRoute(lesson.subjectId, lesson.chapterId)}

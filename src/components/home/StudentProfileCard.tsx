@@ -22,7 +22,7 @@ const HEATMAP_DAYS = [
   { day: "Today", level: 2, mins: 45 },
 ];
 
-export function StudentProfileCard() {
+export function StudentProfileCard({ streakDays = 4 }: { streakDays?: number }) {
   const [open, setOpen] = useState(false);
   const { setSettingsOpen } = useThemeAndAccessibility();
 
@@ -53,7 +53,7 @@ export function StudentProfileCard() {
             </span>
             <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-bold text-[#92400E]">
               <Flame className="w-3 h-3 text-[#EA580C]" />
-              4d
+              {streakDays}d
             </span>
           </div>
           <p className="text-xs text-[var(--muted)] leading-none mt-1">

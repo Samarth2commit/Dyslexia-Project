@@ -49,3 +49,5 @@ backend/data/
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+backend/storage/
