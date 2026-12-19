@@ -48,19 +48,35 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#EFE4D4",
+  themeColor: "#F4F2EE",
 };
+
+const THEME_INIT_SCRIPT = `
+(function(){try{
+  var t = localStorage.getItem("ssc_theme");
+  var mapped = (t==="paper"||t==="sage"||t==="mist"||t==="midnight") ? t : (t==="dark" ? "midnight" : "paper");
+  document.documentElement.setAttribute("data-theme", mapped);
+  var d = localStorage.getItem("ssc_dyslexia_mode");
+  if(d==="off"||d==="on") document.documentElement.setAttribute("data-dyslexia", d);
+  var f = localStorage.getItem("ssc_dyslexia_font");
+  if(f==="lexend"||f==="atkinson") document.documentElement.setAttribute("data-dyslexia-font", f);
+}catch(e){}})();
+`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      data-theme="warm"
+      data-theme="paper"
       data-dyslexia="on"
       data-dyslexia-font="lexend"
       data-scroll-behavior="smooth"
+      suppressHydrationWarning
       className={`${plusJakartaSans.variable} ${lexend.variable} ${atkinson.variable} h-full antialiased`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="min-h-full">
         <a
           href="#main-content"

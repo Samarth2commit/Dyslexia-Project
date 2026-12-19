@@ -408,7 +408,7 @@ export function WellbeingMirror() {
 
           <div className="py-4 flex flex-col items-center justify-center gap-3">
             <div
-              className={`pastel-surface-dark-safe w-32 h-32 rounded-full flex flex-col items-center justify-center border-4 transition-all duration-1000 ${
+              className={`pastel-surface-dark-safe w-32 h-32 rounded-full flex flex-col items-center justify-center border-4 transition-transform duration-1000 ${
                 breathingActive
                   ? "scale-110 bg-[#D6F3EE] border-[#74C9BC]"
                   : "scale-100 bg-[var(--bg-surface-elevated)] border-[var(--border-subtle)]"

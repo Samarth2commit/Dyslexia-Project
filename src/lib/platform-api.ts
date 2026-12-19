@@ -484,7 +484,7 @@ export async function fetchChapterVisuals(
 // Settings
 export interface BackendUserSettings {
   student_id: string;
-  theme: "warm" | "dark";
+  theme: "paper" | "sage" | "mist" | "midnight" | "warm" | "dark";
   dyslexic_mode: boolean;
   dyslexia_font: "lexend" | "atkinson";
   letter_spacing: number;

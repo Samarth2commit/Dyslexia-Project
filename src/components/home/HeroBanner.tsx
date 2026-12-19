@@ -18,7 +18,7 @@ export function HeroBanner({ algebraProgress }: HeroBannerProps) {
           <div className="flex-1 max-w-xl space-y-4">
             {/* Status Badge + Time */}
             <div className="flex flex-wrap items-center gap-2.5 text-sm font-medium text-[var(--text-secondary)]">
-              <span className="inline-flex items-center rounded-full bg-[#E6F8E8] px-3 py-1 text-xs font-bold tracking-wide text-[#237A4B]">
+              <span className="inline-flex items-center rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-bold tracking-wide text-[var(--accent-soft-text)]">
                 UP NEXT
               </span>
               <span className="font-medium text-[var(--text-primary)]">
@@ -60,10 +60,10 @@ export function HeroBanner({ algebraProgress }: HeroBannerProps) {
             <div className="pt-1">
               <Link
                 href="/study?subject=algebra"
-                className="group inline-flex items-center gap-3 rounded-full bg-[var(--accent-primary)] pl-5 pr-2 py-2 text-sm font-semibold text-white shadow-[0_6px_16px_rgba(200,75,36,0.35)] transition-all duration-200 ease-out hover:opacity-95"
+                className="group inline-flex items-center gap-3 rounded-full bg-[var(--accent-primary)] pl-5 pr-2 py-2 text-sm font-semibold text-white shadow-sm transition-all duration-200 ease-out hover:opacity-95"
               >
                 <span>Start studying</span>
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#9E3B1B] transition-transform duration-200 group-hover:translate-x-0.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[var(--accent-text)] transition-transform duration-200 group-hover:translate-x-0.5">
                   <ChevronRight className="h-4 w-4" strokeWidth={2.5} />
                 </span>
               </Link>

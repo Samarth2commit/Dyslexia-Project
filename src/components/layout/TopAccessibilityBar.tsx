@@ -36,8 +36,8 @@ export function TopAccessibilityBar() {
             aria-pressed={dyslexicMode}
             className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 max-md:min-h-[44px] rounded-full text-xs font-extrabold border transition-all active:scale-[0.98] ${
               dyslexicMode
-                ? "bg-[#C84B24] text-white border-[#C84B24] shadow-[0_3px_10px_rgba(200,75,36,0.3)]"
-                : "bg-[var(--surface-card)] text-[var(--foreground)] border-[var(--surface-border)] hover:border-[#C84B24]"
+                ? "bg-[var(--accent-primary)] text-[var(--accent-on-primary)] border-[var(--accent-primary)] shadow-xs"
+                : "bg-[var(--surface-card)] text-[var(--foreground)] border-[var(--surface-border)] hover:border-[var(--accent-primary)]"
             }`}
           >
             <Eye className="w-3.5 h-3.5 shrink-0" />
@@ -49,11 +49,11 @@ export function TopAccessibilityBar() {
           <button
             type="button"
             onClick={toggleTheme}
-            aria-label={theme === "warm" ? "Switch to Dark Mode" : "Switch to Warm Paper Mode"}
-            title={theme === "warm" ? "Switch to Dark Mode" : "Switch to Warm Paper Mode"}
-            className="inline-flex items-center justify-center h-9 w-9 max-md:min-h-[44px] max-md:min-w-[44px] rounded-full bg-[var(--surface-card)] border border-[var(--surface-border)] text-[var(--foreground)] hover:border-[#C84B24] active:scale-[0.98] transition-transform"
+            aria-label={theme !== "midnight" ? "Switch to Midnight Slate Mode" : "Switch to Soft Paper Mode"}
+            title={theme !== "midnight" ? "Switch to Midnight Slate Mode" : "Switch to Soft Paper Mode"}
+            className="inline-flex items-center justify-center h-9 w-9 max-md:min-h-[44px] max-md:min-w-[44px] rounded-full bg-[var(--surface-card)] border border-[var(--surface-border)] text-[var(--foreground)] hover:border-[var(--accent-primary)] active:scale-[0.98] transition-transform"
           >
-            {theme === "warm" ? (
+            {theme !== "midnight" ? (
               <Moon className="w-4 h-4 text-[var(--accent-text)]" />
             ) : (
               <Sun className="w-4 h-4 text-[var(--accent-text)]" />
@@ -64,7 +64,7 @@ export function TopAccessibilityBar() {
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 max-md:min-h-[44px] max-md:min-w-[44px] justify-center rounded-full bg-[var(--surface-card)] border border-[var(--surface-border)] text-xs font-bold text-[var(--foreground)] hover:border-[#C84B24]"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 max-md:min-h-[44px] max-md:min-w-[44px] justify-center rounded-full bg-[var(--surface-card)] border border-[var(--surface-border)] text-xs font-bold text-[var(--foreground)] hover:border-[var(--accent-primary)]"
           >
             <Settings className="w-3.5 h-3.5 text-[var(--accent-text)]" />
             <span className="hidden sm:inline">Settings</span>

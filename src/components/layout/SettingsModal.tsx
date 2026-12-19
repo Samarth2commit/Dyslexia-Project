@@ -10,10 +10,40 @@ import {
   Copy,
   Check,
   Eye,
-  Moon,
-  Sun,
 } from "lucide-react";
-import { useThemeAndAccessibility } from "@/components/providers/ThemeAndAccessibilityProvider";
+import { useThemeAndAccessibility, type AppTheme } from "@/components/providers/ThemeAndAccessibilityProvider";
+
+const THEME_SWATCHES: Array<{
+  id: AppTheme;
+  name: string;
+  desc: string;
+  dots: [string, string, string];
+}> = [
+  {
+    id: "paper",
+    name: "Soft Paper",
+    desc: "Matte book paper, low glare",
+    dots: ["#F4F2EE", "#FAF9F6", "#3D5A80"],
+  },
+  {
+    id: "sage",
+    name: "Calm Sage",
+    desc: "Easiest on tired eyes",
+    dots: ["#EBF0EC", "#F4F7F5", "#2E6B5B"],
+  },
+  {
+    id: "mist",
+    name: "Soft Mist",
+    desc: "Reduces word crowding",
+    dots: ["#ECEFF4", "#F6F8FB", "#3B5E8C"],
+  },
+  {
+    id: "midnight",
+    name: "Midnight Slate",
+    desc: "Soft dark, zero halation",
+    dots: ["#181A1D", "#22252A", "#3D6D93"],
+  },
+];
 
 export function SettingsModal() {
   const {
@@ -88,7 +118,7 @@ export function SettingsModal() {
         {/* Header */}
         <div className="flex items-start justify-between gap-3 pb-4 border-b border-[var(--surface-border)]">
           <div>
-            <p className="text-xs font-extrabold uppercase tracking-wider text-[#FF8C69]">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-[var(--accent-text)]">
               Account, Accessibility &amp; Parent Overview
             </p>
             <h2 className="text-xl font-extrabold mt-0.5">
@@ -107,52 +137,62 @@ export function SettingsModal() {
 
         {/* 1. Profile & Reader Preferences */}
         <section className="rounded-2xl bg-[var(--surface-soft)]/50 border border-[var(--surface-border)] p-4 space-y-4">
-          <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#FF8C69]">
+          <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[var(--accent-text)]">
             <User className="w-4 h-4" />
             Profile &amp; Accessibility
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-[var(--muted)] mb-1">
-                Student Name &amp; Board
-              </label>
-              <input
-                type="text"
-                value={studentName}
-                onChange={(e) => setStudentName(e.target.value)}
-                className="w-full rounded-xl bg-[var(--surface-card)] border border-[var(--surface-border)] px-3 py-2 text-sm font-semibold text-[var(--foreground)] outline-none"
-              />
-            </div>
+          <div>
+            <label className="block text-xs font-bold text-[var(--muted)] mb-1">
+              Student Name &amp; Board
+            </label>
+            <input
+              type="text"
+              value={studentName}
+              onChange={(e) => setStudentName(e.target.value)}
+              className="w-full rounded-xl bg-[var(--surface-card)] border border-[var(--surface-border)] px-3 py-2 text-sm font-semibold text-[var(--foreground)] outline-none"
+            />
+          </div>
 
-            <div className="space-y-1">
-              <span className="block text-xs font-bold text-[var(--muted)]">
-                Display Theme
-              </span>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setTheme("warm")}
-                  className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold border ${
-                    theme === "warm"
-                      ? "bg-[#FF8C69] text-white border-[#FF8C69]"
-                      : "bg-[var(--surface-card)] border-[var(--surface-border)]"
-                  }`}
-                >
-                  <Sun className="w-3.5 h-3.5" /> Warm
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTheme("dark")}
-                  className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold border ${
-                    theme === "dark"
-                      ? "bg-[#FF8C69] text-white border-[#FF8C69]"
-                      : "bg-[var(--surface-card)] border-[var(--surface-border)]"
-                  }`}
-                >
-                  <Moon className="w-3.5 h-3.5" /> Dark
-                </button>
-              </div>
+          <div className="space-y-2">
+            <span className="block text-xs font-bold text-[var(--muted)]">
+              Reading Theme
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {THEME_SWATCHES.map((swatch) => {
+                const active = theme === swatch.id;
+                return (
+                  <button
+                    key={swatch.id}
+                    type="button"
+                    onClick={() => setTheme(swatch.id)}
+                    aria-pressed={active}
+                    className={`flex items-center justify-between gap-3 rounded-2xl border p-3 text-left transition-all ${
+                      active
+                        ? "border-[var(--accent-primary)] bg-[var(--accent-soft)] ring-2 ring-[var(--accent-primary)]/30"
+                        : "border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] hover:border-[var(--accent-primary)]/50"
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-[var(--text-primary)] leading-tight">
+                        {swatch.name}
+                      </p>
+                      <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                        {swatch.desc}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0" aria-hidden="true">
+                      {swatch.dots.map((dot, idx) => (
+                        <span
+                          key={idx}
+                          className="h-4 w-4 rounded-full border border-black/15"
+                          style={{ backgroundColor: dot }}
+                        />
+                      ))}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
