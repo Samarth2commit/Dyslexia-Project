@@ -264,9 +264,7 @@ export default function BookStudioIngestPage() {
           Upload Any Textbook PDF
         </h1>
         <p className="text-sm sm:text-[15px] font-medium text-[#6B7280] max-w-2xl leading-[1.6]">
-          Convert Balbharati textbooks or official SSC Board PYQ papers into
-          full-depth, dyslexia-friendly interactive chapters with RAG Q&amp;A,
-          tricky-word pop-outs, and marking-scheme answers.
+          Convert any textbook PDF into interactive, dyslexia-friendly chapters.
         </p>
       </header>
 

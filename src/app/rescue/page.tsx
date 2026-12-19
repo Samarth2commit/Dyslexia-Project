@@ -14,8 +14,7 @@ export default function RescuePage() {
           Rescue My Plan
         </h1>
         <p className="text-sm sm:text-[15px] font-medium text-[#6B7280] max-w-2xl leading-[1.6]">
-          Falling behind before a test? Pick your remaining chapters and turn
-          them into calm 10–15 minute revision blocks with flip flashcards.
+          Turn remaining chapters into calm 15-minute revision blocks.
         </p>
       </header>
 

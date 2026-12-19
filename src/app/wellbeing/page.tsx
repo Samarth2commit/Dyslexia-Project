@@ -14,8 +14,7 @@ export default function WellbeingPage() {
           Well-being, Energy &amp; Gentle Pace
         </h1>
         <p className="text-sm sm:text-[15px] font-medium text-[#6B7280] max-w-2xl leading-[1.6]">
-          Check in with your energy, protect your streak with Grace Days, and
-          reset your mind with calm 1-minute breathing.
+          Track your energy, Grace Days, and calm breathing.
         </p>
       </header>
 

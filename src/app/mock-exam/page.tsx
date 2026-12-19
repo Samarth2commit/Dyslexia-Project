@@ -14,7 +14,7 @@ export default function MockExamPage() {
           Mock Exam Studio
         </h1>
         <p className="text-sm sm:text-[15px] font-medium text-[#6B7280] max-w-2xl leading-[1.6]">
-          Practice timed MCQs, speak your brain-dump into a 4-step SSC Board answer, build answers visually with idea blocks, or rehearse real PYQ marking schemes.
+          Practice timed MCQs, spoken answers, and PYQ marking schemes.
         </p>
       </header>
 

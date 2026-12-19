@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Menu, Moon, Sun, Eye, Settings, Type } from "lucide-react";
+import { Menu, Moon, Sun, Eye, Settings } from "lucide-react";
 import { useThemeAndAccessibility } from "@/components/providers/ThemeAndAccessibilityProvider";
 
 export function TopAccessibilityBar() {
@@ -10,8 +10,6 @@ export function TopAccessibilityBar() {
     toggleTheme,
     dyslexicMode,
     toggleDyslexicMode,
-    dyslexiaFont,
-    setDyslexiaFont,
     setMobileNavOpen,
     setSettingsOpen,
   } = useThemeAndAccessibility();
@@ -28,10 +26,6 @@ export function TopAccessibilityBar() {
           >
             <Menu className="h-4 w-4" />
           </button>
-
-          <span className="hidden sm:inline text-xs font-extrabold uppercase tracking-wider text-[var(--muted)] truncate">
-            {dyslexicMode ? "Dyslexic Reader Active" : "Standard Reader"}
-          </span>
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-nowrap md:flex-wrap">
@@ -51,38 +45,18 @@ export function TopAccessibilityBar() {
             <span className="hidden sm:inline">Dyslexia Mode: {dyslexicMode ? "ON" : "OFF"}</span>
           </button>
 
-          {/* Font Switcher when Dyslexia Mode is ON */}
-          {dyslexicMode && (
-            <button
-              type="button"
-              onClick={() =>
-                setDyslexiaFont(dyslexiaFont === "lexend" ? "atkinson" : "lexend")
-              }
-              title="Switch dyslexia-friendly font"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--surface-card)] border border-[var(--surface-border)] text-xs font-bold text-[var(--foreground)] hover:border-[#FF8C69]"
-            >
-              <Type className="w-3.5 h-3.5 text-[#FF8C69]" />
-              {dyslexiaFont === "lexend" ? "Lexend" : "Atkinson"}
-            </button>
-          )}
-
-          {/* Warm Light / Balanced Dark Mode Toggle */}
+          {/* Compact Icon-Only Theme Toggle */}
           <button
             type="button"
             onClick={toggleTheme}
-            aria-label={theme === "warm" ? "Switch to Dark Mode" : "Switch to Warm Mode"}
-            className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 max-md:min-h-[44px] max-md:min-w-[44px] justify-center rounded-full bg-[var(--surface-card)] border border-[var(--surface-border)] text-xs font-bold text-[var(--foreground)] hover:border-[#C84B24] active:scale-[0.98] transition-transform"
+            aria-label={theme === "warm" ? "Switch to Dark Mode" : "Switch to Warm Paper Mode"}
+            title={theme === "warm" ? "Switch to Dark Mode" : "Switch to Warm Paper Mode"}
+            className="inline-flex items-center justify-center h-9 w-9 max-md:min-h-[44px] max-md:min-w-[44px] rounded-full bg-[var(--surface-card)] border border-[var(--surface-border)] text-[var(--foreground)] hover:border-[#C84B24] active:scale-[0.98] transition-transform"
           >
             {theme === "warm" ? (
-              <>
-                <Moon className="w-3.5 h-3.5 text-[#FF8C69]" />
-                <span className="hidden md:inline">Dark Mode</span>
-              </>
+              <Moon className="w-4 h-4 text-[var(--accent-text)]" />
             ) : (
-              <>
-                <Sun className="w-3.5 h-3.5 text-[#FF8C69]" />
-                <span className="hidden md:inline">Warm Paper</span>
-              </>
+              <Sun className="w-4 h-4 text-[var(--accent-text)]" />
             )}
           </button>
 
@@ -92,7 +66,7 @@ export function TopAccessibilityBar() {
             onClick={() => setSettingsOpen(true)}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 max-md:min-h-[44px] max-md:min-w-[44px] justify-center rounded-full bg-[var(--surface-card)] border border-[var(--surface-border)] text-xs font-bold text-[var(--foreground)] hover:border-[#C84B24]"
           >
-            <Settings className="w-3.5 h-3.5 text-[#FF8C69]" />
+            <Settings className="w-3.5 h-3.5 text-[var(--accent-text)]" />
             <span className="hidden sm:inline">Settings</span>
           </button>
         </div>
