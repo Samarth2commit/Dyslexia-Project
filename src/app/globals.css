@@ -2,19 +2,19 @@
 
 :root,
 html[data-theme="paper"] {
-  --bg-app: #F4F2EE;
+  --bg-app: #F3F1EC;
   --bg-surface: #FAF9F6;
   --bg-surface-elevated: #FFFFFF;
-  --bg-hero: #EAE6DF;
-  --text-primary: #2B2D30;
-  --text-secondary: #5C6066;
-  --border-subtle: #E2DDD5;
-  --accent-primary: #3D5A80;
-  --accent-primary-hover: #314968;
+  --bg-hero: #EAE7E0;
+  --text-primary: #26292E;
+  --text-secondary: #5B6068;
+  --border-subtle: #E0DDD5;
+  --accent-primary: #355C7D;
+  --accent-primary-hover: #2A4A65;
   --accent-on-primary: #FFFFFF;
-  --accent-soft: #E5ECF3;
-  --accent-soft-text: #2B4361;
-  --accent-text: #2B4361;
+  --accent-soft: #E4EDF4;
+  --accent-soft-text: #26435C;
+  --accent-text: #26435C;
 
   --background: var(--bg-app);
   --surface-card: var(--bg-surface);
@@ -23,62 +23,62 @@ html[data-theme="paper"] {
   --foreground: var(--text-primary);
   --muted: var(--text-secondary);
   --coral: var(--accent-primary);
-  --glass-bg: rgba(250, 249, 246, 0.88);
-  --glass-border: rgba(226, 221, 213, 0.92);
+  --glass-bg: var(--bg-surface);
+  --glass-border: var(--border-subtle);
 }
 
 html[data-theme="sage"] {
-  --bg-app: #EBF0EC;
-  --bg-surface: #F4F7F5;
+  --bg-app: #E8EFEA;
+  --bg-surface: #F3F7F4;
   --bg-surface-elevated: #FAFCFB;
-  --bg-hero: #DFE8E2;
-  --text-primary: #22302A;
-  --text-secondary: #52655D;
-  --border-subtle: #D3DFD7;
-  --accent-primary: #2E6B5B;
-  --accent-primary-hover: #245649;
+  --bg-hero: #DCE7DF;
+  --text-primary: #1F2E27;
+  --text-secondary: #4D6157;
+  --border-subtle: #CEDCD2;
+  --accent-primary: #2B6A58;
+  --accent-primary-hover: #215445;
   --accent-on-primary: #FFFFFF;
-  --accent-soft: #DCEBE6;
-  --accent-soft-text: #1F4F42;
-  --accent-text: #1F4F42;
-  --glass-bg: rgba(244, 247, 245, 0.88);
-  --glass-border: rgba(211, 223, 215, 0.92);
+  --accent-soft: #D9EBE4;
+  --accent-soft-text: #1E4D3F;
+  --accent-text: #1E4D3F;
+  --glass-bg: var(--bg-surface);
+  --glass-border: var(--border-subtle);
 }
 
 html[data-theme="mist"] {
-  --bg-app: #ECEFF4;
-  --bg-surface: #F6F8FB;
+  --bg-app: #EAEFF5;
+  --bg-surface: #F5F8FB;
   --bg-surface-elevated: #FCFDFE;
-  --bg-hero: #E1E7F0;
-  --text-primary: #232C3B;
-  --text-secondary: #556275;
-  --border-subtle: #D5DFEA;
-  --accent-primary: #3B5E8C;
-  --accent-primary-hover: #2F4C73;
+  --bg-hero: #DFE6F0;
+  --text-primary: #1F2A3A;
+  --text-secondary: #516075;
+  --border-subtle: #D0DBE8;
+  --accent-primary: #375A8C;
+  --accent-primary-hover: #2B4770;
   --accent-on-primary: #FFFFFF;
-  --accent-soft: #DFE8F4;
-  --accent-soft-text: #284469;
-  --accent-text: #284469;
-  --glass-bg: rgba(246, 248, 251, 0.88);
-  --glass-border: rgba(213, 223, 234, 0.92);
+  --accent-soft: #DCE6F4;
+  --accent-soft-text: #254066;
+  --accent-text: #254066;
+  --glass-bg: var(--bg-surface);
+  --glass-border: var(--border-subtle);
 }
 
 html[data-theme="midnight"] {
-  --bg-app: #181A1D;
-  --bg-surface: #22252A;
-  --bg-surface-elevated: #2B2F36;
-  --bg-hero: #262B33;
-  --text-primary: #DCE0E5;
-  --text-secondary: #A8B0BC;
-  --border-subtle: #353A43;
-  --accent-primary: #3D6D93;
-  --accent-primary-hover: #335C7D;
-  --accent-on-primary: #F8FAFC;
-  --accent-soft: #283645;
+  --bg-app: #16181C;
+  --bg-surface: #202328;
+  --bg-surface-elevated: #2A2E35;
+  --bg-hero: #252A32;
+  --text-primary: #E1E4E8;
+  --text-secondary: #A4ACB8;
+  --border-subtle: #343942;
+  --accent-primary: #3B6B96;
+  --accent-primary-hover: #2F577A;
+  --accent-on-primary: #FFFFFF;
+  --accent-soft: #263544;
   --accent-soft-text: #B8D4EB;
   --accent-text: #B8D4EB;
-  --glass-bg: rgba(34, 37, 42, 0.9);
-  --glass-border: rgba(53, 58, 67, 0.92);
+  --glass-bg: var(--bg-surface);
+  --glass-border: var(--border-subtle);
 }
 
 @theme inline {
@@ -230,6 +230,26 @@ html[data-dyslexia="on"] .text-sm {
 :is(html[data-theme="paper"], html[data-theme="sage"], html[data-theme="mist"]) .text-\[\#D95D39\],
 :is(html[data-theme="paper"], html[data-theme="sage"], html[data-theme="mist"]) .text-\[\#9E3B1B\] {
   color: var(--accent-text) !important;
+}
+
+:is(html[data-theme="paper"], html[data-theme="sage"], html[data-theme="mist"]) .bg-\[\#111827\],
+:is(html[data-theme="paper"], html[data-theme="sage"], html[data-theme="mist"]) .bg-\[\#14281D\],
+:is(html[data-theme="paper"], html[data-theme="sage"], html[data-theme="mist"]) .bg-\[\#1E3A8A\],
+:is(html[data-theme="paper"], html[data-theme="sage"], html[data-theme="mist"]) .bg-\[\#1E5F8F\] {
+  background-color: var(--accent-primary) !important;
+  color: var(--accent-on-primary) !important;
+}
+
+/* Neutralize rainbow pastel backgrounds across light themes (60-30-10 rule) */
+:is(html[data-theme="paper"], html[data-theme="sage"], html[data-theme="mist"]) .bg-\[\#FFE5CC\],
+:is(html[data-theme="paper"], html[data-theme="sage"], html[data-theme="mist"]) .bg-\[\#D6F3EE\],
+:is(html[data-theme="paper"], html[data-theme="sage"], html[data-theme="mist"]) .bg-\[\#DCEEFB\],
+:is(html[data-theme="paper"], html[data-theme="sage"], html[data-theme="mist"]) .bg-\[\#EAF8F1\],
+:is(html[data-theme="paper"], html[data-theme="sage"], html[data-theme="mist"]) .bg-\[\#FEF3C7\],
+:is(html[data-theme="paper"], html[data-theme="sage"], html[data-theme="mist"]) .bg-\[\#F9C5C8\],
+:is(html[data-theme="paper"], html[data-theme="sage"], html[data-theme="mist"]) .bg-\[\#EAE4FA\] {
+  background-color: var(--bg-surface-elevated) !important;
+  border-color: var(--border-subtle) !important;
 }
 
 :is(html[data-theme="paper"], html[data-theme="sage"], html[data-theme="mist"]) .text-\[\#0F766E\] {
@@ -492,6 +512,49 @@ html[data-theme="midnight"] .wellbeing-pill-dark-safe[aria-pressed="true"] {
 html[data-theme="midnight"] .subject-pill-dark-safe {
   background-color: var(--accent-soft) !important;
   color: var(--accent-soft-text) !important;
+}
+
+/* Guarantee >= 4.5:1 WCAG contrast inside Dyslexia Stress Tints regardless of active theme */
+.dyslexia-tint-active,
+html[data-theme="midnight"] .dyslexia-tint-active {
+  --text-primary: #1F2937 !important;
+  --text-secondary: #374151 !important;
+  --bg-surface: rgba(255, 255, 255, 0.72) !important;
+  --bg-surface-elevated: rgba(255, 255, 255, 0.88) !important;
+  --accent-text: #1E4E79 !important;
+  --border-subtle: rgba(0, 0, 0, 0.14) !important;
+  color: #1F2937 !important;
+}
+
+.dyslexia-tint-active h3,
+.dyslexia-tint-active p,
+.dyslexia-tint-active span,
+.dyslexia-tint-active li,
+html[data-theme="midnight"] .dyslexia-tint-active h3,
+html[data-theme="midnight"] .dyslexia-tint-active p,
+html[data-theme="midnight"] .dyslexia-tint-active span,
+html[data-theme="midnight"] .dyslexia-tint-active li {
+  color: #1F2937 !important;
+}
+
+.dyslexia-tint-active .text-\[\#B45309\],
+.dyslexia-tint-active .text-\[\#D97706\],
+.dyslexia-tint-active .text-\[\#92400E\],
+.dyslexia-tint-active .text-\[\#1E4E79\],
+.dyslexia-tint-active .text-\[var\(--accent-text\)\],
+html[data-theme="midnight"] .dyslexia-tint-active .text-\[\#B45309\],
+html[data-theme="midnight"] .dyslexia-tint-active .text-\[\#D97706\],
+html[data-theme="midnight"] .dyslexia-tint-active .text-\[\#92400E\],
+html[data-theme="midnight"] .dyslexia-tint-active .text-\[\#1E4E79\],
+html[data-theme="midnight"] .dyslexia-tint-active .text-\[var\(--accent-text\)\] {
+  color: #1E4E79 !important;
+}
+
+.dyslexia-tint-active button[aria-label^="Explain tricky word"],
+html[data-theme="midnight"] .dyslexia-tint-active button[aria-label^="Explain tricky word"] {
+  background-color: rgba(255, 255, 255, 0.9) !important;
+  color: #1E4E79 !important;
+  border-color: rgba(30, 78, 121, 0.35) !important;
 }
 
 /* Subtle Glassmorphism */

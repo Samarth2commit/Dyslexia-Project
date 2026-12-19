@@ -42,6 +42,7 @@ const NOTE_COLORS = [
 
 const NOTES_STORAGE_KEY = "ssc_focus_sticky_notes_v1";
 const HOURS_STORAGE_KEY = "ssc_focus_hours_v1";
+const DISTRACTION_STORAGE_KEY = "ssc_focus_distraction_plan_v1";
 
 export function FocusStudio() {
   const [blockMinutes, setBlockMinutes] = useState(25);
@@ -73,6 +74,10 @@ export function FocusStudio() {
   const [newNoteText, setNewNoteText] = useState("");
   const [activeSwatch, setActiveSwatch] = useState(NOTE_COLORS[0].hex);
   const [boardHidden, setBoardHidden] = useState(false);
+  const [customMinutes, setCustomMinutes] = useState<string>("25");
+  const [planSavedBanner, setPlanSavedBanner] = useState(false);
+  const [calmTriggeredBanner, setCalmTriggeredBanner] = useState(false);
+  const [gentleMoodActive, setGentleMoodActive] = useState(false);
 
   const audioCtxRef = useRef<AudioContext | null>(null);
   const sourceNodesRef = useRef<AudioNode[]>([]);
@@ -80,6 +85,21 @@ export function FocusStudio() {
 
   useEffect(() => {
     try {
+      const savedMood = window.localStorage.getItem("ssc_wellbeing_mood");
+      if (savedMood === "rough" || savedMood === "low") {
+        setBlockMinutes(15);
+        setSecondsLeft(15 * 60);
+        setCustomMinutes("15");
+        setGentleMoodActive(true);
+      }
+
+      const rawPlan = window.localStorage.getItem(DISTRACTION_STORAGE_KEY);
+      if (rawPlan) {
+        const parsedPlan = JSON.parse(rawPlan) as { ifTrigger?: string; thenAction?: string };
+        if (parsedPlan.ifTrigger) setIfTrigger(parsedPlan.ifTrigger);
+        if (parsedPlan.thenAction) setThenAction(parsedPlan.thenAction);
+      }
+
       const rawHours = window.localStorage.getItem(HOURS_STORAGE_KEY);
       if (rawHours) setFocusHours(Number(rawHours));
       const rawNotes = window.localStorage.getItem(NOTES_STORAGE_KEY);
@@ -192,21 +212,26 @@ export function FocusStudio() {
         noise.start();
         sourceNodesRef.current = [noise, filter, masterGain];
       } else {
-        // Warm Lo-Fi drone chord
-        const freqs = [220, 277.18, 329.63];
+        // Warm Lo-Fi pad chord (filtered triangle triad)
+        const freqs = [220, 277.18, 329.63, 415.3];
+        const filter = ctx.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.value = 680;
+        filter.connect(masterGain);
+
         const oscNodes: AudioNode[] = [];
         for (const f of freqs) {
           const osc = ctx.createOscillator();
           const oscGain = ctx.createGain();
-          osc.type = "sine";
+          osc.type = "triangle";
           osc.frequency.value = f;
-          oscGain.gain.value = 0.12;
+          oscGain.gain.value = 0.08;
           osc.connect(oscGain);
-          oscGain.connect(masterGain);
+          oscGain.connect(filter);
           osc.start();
           oscNodes.push(osc, oscGain);
         }
-        sourceNodesRef.current = [...oscNodes, masterGain];
+        sourceNodesRef.current = [...oscNodes, filter, masterGain];
       }
     } catch {
       // ignore audio restrictions
@@ -266,20 +291,40 @@ export function FocusStudio() {
   const secs = String(secondsLeft % 60).padStart(2, "0");
 
   const handleSelectDuration = (m: number) => {
-    setBlockMinutes(m);
+    const clamped = Math.max(1, Math.min(120, Math.round(m)));
+    setBlockMinutes(clamped);
+    setCustomMinutes(String(clamped));
     setIsRunning(false);
-    setSecondsLeft(m * 60);
+    setSecondsLeft(clamped * 60);
     setCompletedBanner(false);
+  };
+
+  const addNote = () => {
+    const trimmed = newNoteText.trim();
+    if (!trimmed) return;
+    setNotes((prev) => [
+      { id: `n-${Date.now()}`, text: trimmed, color: activeSwatch },
+      ...prev,
+    ]);
+    setNewNoteText("");
   };
 
   const handleAddNote = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newNoteText.trim()) return;
-    setNotes((prev) => [
-      { id: `n-${Date.now()}`, text: newNoteText.trim(), color: activeSwatch },
-      ...prev,
-    ]);
-    setNewNoteText("");
+    addNote();
+  };
+
+  const handleSaveDistractionPlan = () => {
+    try {
+      window.localStorage.setItem(
+        DISTRACTION_STORAGE_KEY,
+        JSON.stringify({ ifTrigger: ifTrigger.trim(), thenAction: thenAction.trim() })
+      );
+      setPlanSavedBanner(true);
+      window.setTimeout(() => setPlanSavedBanner(false), 2000);
+    } catch {
+      // ignore
+    }
   };
 
   return (
@@ -314,7 +359,7 @@ export function FocusStudio() {
                 </h2>
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {[15, 25, 45, 60].map((m) => (
                   <button
                     key={m}
@@ -322,15 +367,39 @@ export function FocusStudio() {
                     onClick={() => handleSelectDuration(m)}
                     className={`rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
                       blockMinutes === m
-                        ? "bg-[#111827] text-white"
-                        : "bg-[#F3ECE6] text-[#374151] hover:bg-[#E8DFD6]"
+                        ? "bg-[var(--accent-primary)] text-[var(--accent-on-primary)]"
+                        : "bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)]"
                     }`}
                   >
                     {m}m
                   </button>
                 ))}
+                <label className="inline-flex items-center gap-1 text-xs font-bold text-[var(--text-secondary)] ml-1">
+                  <span>Custom:</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={120}
+                    value={customMinutes}
+                    onChange={(e) => {
+                      setCustomMinutes(e.target.value);
+                      const val = Number(e.target.value);
+                      if (Number.isFinite(val) && val >= 1 && val <= 120) {
+                        handleSelectDuration(val);
+                      }
+                    }}
+                    aria-label="Custom focus duration in minutes"
+                    className="w-16 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-2.5 py-1 text-xs font-bold text-[var(--text-primary)]"
+                  />
+                </label>
               </div>
             </div>
+
+            {gentleMoodActive && (
+              <div className="rounded-2xl bg-[var(--accent-soft)] border border-[var(--border-subtle)] px-4 py-2.5 text-xs font-bold text-[var(--accent-soft-text)]">
+                Gentle 15-minute focus preset active based on your Well-being check-in.
+              </div>
+            )}
 
             {/* Big Calm Countdown Display */}
             <div className="rounded-3xl bg-gradient-to-br from-[#FFF8F2] to-[#FFE5CC]/55 border border-[#F0E8E0] py-10 px-6 text-center space-y-5">
@@ -537,6 +606,27 @@ export function FocusStudio() {
                 />
               </label>
             </div>
+            <div className="flex flex-wrap items-center gap-2 pt-2">
+              <button
+                type="button"
+                onClick={handleSaveDistractionPlan}
+                className="rounded-full bg-[var(--accent-primary)] px-4 py-2 text-xs font-bold text-[var(--accent-on-primary)]"
+              >
+                {planSavedBanner ? "Saved ✓" : "Save Plan"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setCalmTriggeredBanner((v) => !v)}
+                className="rounded-full bg-transparent border border-[var(--border-subtle)] px-4 py-2 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
+              >
+                Trigger Calm Reset
+              </button>
+            </div>
+            {calmTriggeredBanner && (
+              <div className="rounded-2xl bg-[var(--accent-soft)] border border-[var(--border-subtle)] p-3 text-xs font-bold text-[var(--accent-soft-text)]">
+                Calm Plan Active: Pause, take 3 slow breaths, and {thenAction || "return to your current step"}.
+              </div>
+            )}
           </section>
         </div>
 
@@ -544,7 +634,6 @@ export function FocusStudio() {
         <div className="lg:col-span-5 space-y-6">
           <FocusTree
             focusHours={focusHours}
-            onAddHours={(hrs) => setFocusHours((h) => Number((h + hrs).toFixed(2)))}
             onResetHours={() => setFocusHours(0)}
           />
 
@@ -581,8 +670,9 @@ export function FocusStudio() {
                       className="flex-1 rounded-2xl border border-[#E5E7EB] bg-[#FFFDF9] px-3.5 py-2 text-sm text-[#111827]"
                     />
                     <button
-                      type="submit"
-                      className="inline-flex items-center gap-1 rounded-2xl bg-[#111827] px-3.5 py-2 text-xs font-bold text-white"
+                      type="button"
+                      onClick={addNote}
+                      className="inline-flex items-center gap-1 rounded-2xl bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-bold text-[var(--accent-on-primary)]"
                     >
                       <Plus className="w-4 h-4" />
                       Add

@@ -83,7 +83,13 @@ export type DiagramType =
   | "convex-ray-diagram"
   | "eye-defects"
   | "reactivity-series"
-  | "froth-floatation";
+  | "froth-floatation"
+  | "math-step-flow"
+  | "central-dogma"
+  | "cellular-respiration-atp"
+  | "green-energy-solar"
+  | "food-chain-trophic"
+  | "disaster-management-cycle";
 
 export type SimulationType =
   | "gravity-calculator"
@@ -94,7 +100,13 @@ export type SimulationType =
   | "heat-phase-slider"
   | "tir-angle-slider"
   | "lens-object-slider"
-  | "ore-separation-sim";
+  | "ore-separation-sim"
+  | "math-formula-explorer"
+  | "science2-codon-sim"
+  | "science2-atp-sim"
+  | "science2-solar-sim"
+  | "science2-trophic-sim"
+  | "science2-disaster-sim";
 
 export interface ScienceTopic {
   id: string;

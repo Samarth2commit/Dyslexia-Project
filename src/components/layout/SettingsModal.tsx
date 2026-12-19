@@ -22,26 +22,26 @@ const THEME_SWATCHES: Array<{
   {
     id: "paper",
     name: "Soft Paper",
-    desc: "Matte book paper, low glare",
-    dots: ["#F4F2EE", "#FAF9F6", "#3D5A80"],
+    desc: "Matte warm stone, low glare",
+    dots: ["#F3F1EC", "#FAF9F6", "#355C7D"],
   },
   {
     id: "sage",
     name: "Calm Sage",
     desc: "Easiest on tired eyes",
-    dots: ["#EBF0EC", "#F4F7F5", "#2E6B5B"],
+    dots: ["#E8EFEA", "#F3F7F4", "#2B6A58"],
   },
   {
     id: "mist",
-    name: "Soft Mist",
+    name: "Nordic Mist",
     desc: "Reduces word crowding",
-    dots: ["#ECEFF4", "#F6F8FB", "#3B5E8C"],
+    dots: ["#EAEFF5", "#F5F8FB", "#375A8C"],
   },
   {
     id: "midnight",
     name: "Midnight Slate",
     desc: "Soft dark, zero halation",
-    dots: ["#181A1D", "#22252A", "#3D6D93"],
+    dots: ["#16181C", "#202328", "#3B6B96"],
   },
 ];
 

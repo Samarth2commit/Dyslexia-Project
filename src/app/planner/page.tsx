@@ -151,15 +151,15 @@ export default function PlannerPage() {
 
       <section className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
-          ["Mint", "Study", minutesLabel(studyMinutes), "bg-[#EAF8F1]"],
-          ["Lavender", "Well-being & Yoga", minutesLabel(wellbeingMinutes), "bg-[#F1ECFF]"],
-          ["Coral / Peach", "Sports & Social", minutesLabel(sportsMinutes), "bg-[#FFE8DF]"],
-          ["Soft Sky", "Sleep Protected", minutesLabel(sleepMinutes), "bg-[#EAF3FF]"],
-        ].map(([accent, label, value, color]) => (
-          <div key={label} className={`rounded-3xl ${color} p-5`}>
-            <p className="text-xs font-bold text-[#6B7280]">{accent}</p>
-            <p className="mt-3 text-2xl font-bold">{value}</p>
-            <p className="mt-1 text-sm font-semibold">{label}</p>
+          ["Focus", "Study", minutesLabel(studyMinutes)],
+          ["Restore", "Well-being & Yoga", minutesLabel(wellbeingMinutes)],
+          ["Move", "Sports & Social", minutesLabel(sportsMinutes)],
+          ["Rest", "Sleep Protected", minutesLabel(sleepMinutes)],
+        ].map(([accent, label, value]) => (
+          <div key={label} className="rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-5">
+            <p className="text-xs font-bold text-[var(--text-secondary)]">{accent}</p>
+            <p className="mt-3 text-2xl font-bold text-[var(--text-primary)]">{value}</p>
+            <p className="mt-1 text-sm font-semibold text-[var(--text-secondary)]">{label}</p>
           </div>
         ))}
       </section>

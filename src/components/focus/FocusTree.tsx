@@ -1,17 +1,15 @@
 "use client";
 
 import React from "react";
-import { Plus, RotateCcw, Sparkles } from "lucide-react";
+import { RotateCcw, Sparkles } from "lucide-react";
 
 interface FocusTreeProps {
   focusHours: number;
-  onAddHours?: (hours: number) => void;
   onResetHours?: () => void;
 }
 
 export function FocusTree({
   focusHours,
-  onAddHours,
   onResetHours,
 }: FocusTreeProps) {
   const stage =
@@ -68,16 +66,9 @@ export function FocusTree({
         </div>
 
         <div className="flex items-center gap-1.5">
-          {onAddHours && (
-            <button
-              type="button"
-              onClick={() => onAddHours(0.5)}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#FF8C69] hover:bg-[#F57C57] text-white text-xs font-bold transition-colors"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              30m Focus
-            </button>
-          )}
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] text-[11px] font-bold text-[var(--text-secondary)]">
+            Grows on timer completion
+          </span>
           {onResetHours && (
             <button
               type="button"

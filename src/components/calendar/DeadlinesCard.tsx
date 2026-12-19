@@ -1,7 +1,7 @@
 "use client";
 
-import React from "react";
-import { CalendarClock, Plus, Trash2 } from "lucide-react";
+import React, { useState } from "react";
+import { CalendarClock, ChevronDown, Plus, Trash2 } from "lucide-react";
 import type { DeadlineItem } from "@/types/calendar";
 import { addDays, parseDateKey } from "@/lib/calendarSync";
 
@@ -17,13 +17,13 @@ interface DeadlinesCardProps {
 
 function getCountdownBadge(dueDate: string, todayKey: string): {
   label: string;
-  className: string;
+  urgent: boolean;
 } {
   if (dueDate < todayKey) {
-    return { label: "Overdue", className: "bg-[#FEE2E2] text-[#991B1B]" };
+    return { label: "Overdue", urgent: true };
   }
   if (dueDate === todayKey) {
-    return { label: "Due Today", className: "bg-[#F9C5C8] text-[#991B1B]" };
+    return { label: "Due Today", urgent: true };
   }
   const diffDays = Math.round(
     (parseDateKey(dueDate).getTime() - parseDateKey(todayKey).getTime()) /
@@ -31,7 +31,7 @@ function getCountdownBadge(dueDate: string, todayKey: string): {
   );
   return {
     label: diffDays === 1 ? "Tomorrow" : `In ${diffDays} days`,
-    className: "bg-[#FFE5CC] text-[#9A3412]",
+    urgent: false,
   };
 }
 
@@ -44,6 +44,7 @@ export function DeadlinesCard({
   onAddRevisionBlock,
   onOpenNewDeadline,
 }: DeadlinesCardProps) {
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const windowEnd = addDays(selectedDate, 7);
   const relevantDeadlines = deadlines
     .filter(
@@ -82,83 +83,97 @@ export function DeadlinesCard({
           No tests or assignments due in the next 7 days.
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {relevantDeadlines.map((dl) => {
             const countdown = getCountdownBadge(dl.dueDate, todayKey);
+            const isExpanded = expandedId === dl.id;
             return (
               <div
                 key={dl.id}
-                className={`rounded-2xl border p-3.5 space-y-2.5 transition-opacity ${
+                onClick={() => setExpandedId(isExpanded ? null : dl.id)}
+                onDoubleClick={() => setExpandedId(dl.id)}
+                className={`cursor-pointer rounded-2xl border p-3.5 space-y-2.5 transition-all ${
                   dl.completed
-                    ? "bg-[#F9FAFB] border-[#E5E7EB] opacity-65"
-                    : "bg-[#FFFDF9] border-[#F0E8E0]"
+                    ? "bg-[var(--bg-surface)] border-[var(--border-subtle)] opacity-60"
+                    : "bg-[var(--bg-surface-elevated)] border-[var(--border-subtle)] hover:border-[var(--accent-primary)]/50"
                 }`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <label className="flex items-start gap-2.5 cursor-pointer">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <input
                       type="checkbox"
                       checked={dl.completed}
+                      onClick={(e) => e.stopPropagation()}
                       onChange={() => onToggleDeadline(dl.id)}
-                      className="mt-1 h-4 w-4 accent-[#FF8C69]"
+                      aria-label={`Mark ${dl.title} completed`}
+                      className="h-4 w-4 shrink-0 accent-[var(--accent-primary)]"
                     />
-                    <div>
-                      <div className="flex flex-wrap items-center gap-1.5 mb-1">
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                            dl.type === "test"
-                              ? "bg-[#F9C5C8] text-[#991B1B]"
-                              : "bg-[#FFE5CC] text-[#9A3412]"
-                          }`}
-                        >
-                          {dl.type}
-                        </span>
-                        <span className="rounded-full bg-[#F3F4F6] px-2 py-0.5 text-[10px] font-bold text-[#374151]">
-                          {dl.subject}
-                        </span>
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${countdown.className}`}
-                        >
-                          {countdown.label}
-                        </span>
-                      </div>
-                      <p
-                        className={`text-sm font-bold text-[#111827] ${
-                          dl.completed ? "line-through" : ""
-                        }`}
-                      >
-                        {dl.title}
-                      </p>
-                      <p className="text-xs text-[#6B7280] mt-0.5">
-                        Due {dl.dueDate}
-                        {dl.dueTime ? ` at ${dl.dueTime}` : ""}
-                        {dl.notes ? ` • ${dl.notes}` : ""}
-                      </p>
-                    </div>
-                  </label>
+                    <span
+                      aria-hidden="true"
+                      className={`h-2 w-2 shrink-0 rounded-full ${
+                        countdown.urgent ? "bg-[var(--accent-primary)]" : "bg-[var(--text-secondary)]/50"
+                      }`}
+                    />
+                    <p
+                      className={`truncate text-sm font-bold text-[var(--text-primary)] ${
+                        dl.completed ? "line-through" : ""
+                      }`}
+                    >
+                      {dl.title}
+                    </p>
+                  </div>
 
-                  <button
-                    type="button"
-                    onClick={() => onDeleteDeadline(dl.id)}
-                    aria-label={`Delete ${dl.title}`}
-                    className="p-1 text-[#9CA3AF] hover:text-[#DC2626]"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold border ${
+                        countdown.urgent
+                          ? "bg-[var(--accent-soft)] text-[var(--accent-soft-text)] border-[var(--accent-primary)]/30"
+                          : "bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-subtle)]"
+                      }`}
+                    >
+                      {countdown.label}
+                    </span>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 text-[var(--text-secondary)] transition-transform ${
+                        isExpanded ? "rotate-180" : ""
+                      }`}
+                    />
+                  </div>
                 </div>
 
-                {!dl.completed && (
-                  <button
-                    type="button"
-                    onClick={() => onAddRevisionBlock(dl)}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#EAF8F1] px-3 py-1.5 text-[11px] font-bold text-[#237A4B] hover:bg-[#D6F3EE] transition-colors"
+                {isExpanded && (
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="pt-2 border-t border-[var(--border-subtle)] space-y-2"
                   >
-                    <CalendarClock className="w-3.5 h-3.5" />
-                    <span>
-                      Add Revision Block for This{" "}
-                      {dl.type === "test" ? "Test" : "Assignment"} →
-                    </span>
-                  </button>
+                    <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+                      <span>
+                        {dl.subject} • Due {dl.dueDate}
+                        {dl.dueTime ? ` at ${dl.dueTime}` : ""}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteDeadline(dl.id)}
+                        aria-label={`Delete ${dl.title}`}
+                        className="p-1 text-[var(--text-secondary)] hover:text-[#B91C1C]"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    {dl.notes && (
+                      <p className="text-xs text-[var(--text-secondary)]">{dl.notes}</p>
+                    )}
+                    {!dl.completed && (
+                      <button
+                        type="button"
+                        onClick={() => onAddRevisionBlock(dl)}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-transparent border border-[var(--border-subtle)] px-3 py-1.5 text-[11px] font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface)] transition-colors"
+                      >
+                        <CalendarClock className="w-3.5 h-3.5" />
+                        <span>Add Revision Block →</span>
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
             );

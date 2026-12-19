@@ -264,26 +264,20 @@ export function CalendarSchedulePanel() {
             const end = Math.min(rawEnd, 18 * 60);
             const topOffset = ((start - 8 * 60) / 60) * HOUR_ROW_HEIGHT + 4;
             const blockHeight = Math.max(((end - start) / 60) * HOUR_ROW_HEIGHT - 8, 42);
-            const cardColors: Record<string, string> = {
-              Study: "#EAF8F1", School: "#EAF2FF", Tuition: "#FFF0E8",
-              "Well-being": "#F1ECFF", "Sports & Social": "#FFE8DF",
-              Livelihood: "#FFF8DA", Break: "#EEF7F8", Commute: "#E8F4FF",
-              Rest: "#EDF5FF", Custom: "#F5F3F0",
-            };
             const dotColors: Record<string, string> = {
-              Study: "#10B981", School: "#3B82F6", Tuition: "#E05D34",
-              "Well-being": "#8B5CF6", "Sports & Social": "#F97316",
-              Livelihood: "#D97706", Break: "#06B6D4", Commute: "#2563EB",
-              Rest: "#6366F1", Custom: "#78716C",
+              Study: "#2B6A58", School: "#355C7D", Tuition: "#3B6B96",
+              "Well-being": "#64748B", "Sports & Social": "#78716C",
+              Livelihood: "#94A3B8", Break: "#64748B", Commute: "#475569",
+              Rest: "#64748B", Custom: "#78716C",
             };
             const shortTitle = shortenScheduleTitle(item.title, item.category);
             return (
               <Link
                 key={item.id}
                 href={item.category === "Study" ? "/study" : `/calendar?date=${selectedDateKey}&view=day`}
-                style={{ top: `${topOffset}px`, height: `${blockHeight}px`, backgroundColor: cardColors[item.category] ?? "#F5F3F0" }}
+                style={{ top: `${topOffset}px`, height: `${blockHeight}px` }}
                 aria-label={`${item.category}: ${item.title}`}
-                className="timeline-block group absolute left-12 right-0 flex items-center gap-2 rounded-2xl px-3.5 py-2 shadow-[0_2px_10px_rgba(0,0,0,0.03)]"
+                className="timeline-block group absolute left-12 right-0 flex items-center gap-2 rounded-2xl bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] px-3.5 py-2 shadow-xs hover:border-[var(--accent-primary)]/50"
               >
                 <span
                   aria-hidden="true"
@@ -291,8 +285,8 @@ export function CalendarSchedulePanel() {
                   style={{ backgroundColor: dotColors[item.category] ?? "#78716C" }}
                 />
                 <div className="min-w-0">
-                  <p className="text-xs sm:text-sm font-bold text-[#111827] leading-tight">{shortTitle}</p>
-                  <p className="mt-0.5 text-[11px] font-medium text-[#4B5563]">{item.category}</p>
+                  <p className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-tight">{shortTitle}</p>
+                  <p className="mt-0.5 text-[11px] font-medium text-[var(--text-secondary)]">{item.category}</p>
                 </div>
               </Link>
             );

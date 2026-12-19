@@ -101,14 +101,12 @@ export function MonthGrid({
           const hasOverride = Boolean(snapshots[cell.dateKey]);
           const summary = getDaySummary(cell.dateKey, logs, snapshots);
 
-          // Subtle soft-mint heatmap intensity
+          // Clean neutral calendar cells (60-30-10 rule)
           const heatmapClass = !cell.inCurrentMonth
-            ? "bg-[#FAF8F5]/60 opacity-50"
-            : summary.studyMinutes >= 60 || dayLogs.length >= 2
-            ? "bg-[#D6F3EE]/60"
-            : summary.studyMinutes > 0 || dayLogs.length > 0
-            ? "bg-[#EAF8F1]/70"
-            : "bg-white";
+            ? "bg-[var(--bg-surface)] opacity-45"
+            : isSelected
+            ? "bg-[var(--bg-surface-elevated)]"
+            : "bg-[var(--bg-surface)]";
 
           return (
             <button
@@ -118,20 +116,20 @@ export function MonthGrid({
               onDoubleClick={() => onSelectDate(cell.dateKey, true)}
               aria-label={`${cell.dateKey}: ${dayLogs.length} topics logged, ${dayDeadlines.length} deadlines`}
               aria-pressed={isSelected}
-              className={`min-h-[86px] sm:min-h-[104px] rounded-2xl border p-2 text-left flex flex-col justify-between transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8C69] ${heatmapClass} ${
+              className={`min-h-[86px] sm:min-h-[104px] rounded-2xl border p-2 text-left flex flex-col justify-between transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] ${heatmapClass} ${
                 isSelected
-                  ? "border-[#FF8C69] ring-2 ring-[#FF8C69]/35"
-                  : "border-[#F0E8E0] hover:border-[#FF8C69]/60"
+                  ? "border-[var(--accent-primary)] ring-2 ring-[var(--accent-primary)]/25"
+                  : "border-[var(--border-subtle)] hover:border-[var(--accent-primary)]/50"
               }`}
             >
               <div className="flex items-center justify-between gap-1">
                 <span
                   className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-xs sm:text-sm font-bold ${
                     isSelected
-                      ? "bg-[#FF8C69] text-white"
+                      ? "bg-[var(--accent-primary)] text-[var(--accent-on-primary)]"
                       : isToday
-                      ? "bg-[#FFF2EC] text-[#D95D39] border border-[#FF8C69]/50"
-                      : "text-[#111827]"
+                      ? "bg-[var(--accent-soft)] text-[var(--accent-soft-text)] border border-[var(--accent-primary)]/40"
+                      : "text-[var(--text-primary)]"
                   }`}
                 >
                   {cell.day}
@@ -141,13 +139,13 @@ export function MonthGrid({
                   {dayLogs.length > 0 && (
                     <span
                       title={`${dayLogs.length} topic(s) learned`}
-                      className="h-2 w-2 rounded-full bg-[#2E8B57]"
+                      className="h-2 w-2 rounded-full bg-[var(--accent-primary)]/70"
                     />
                   )}
                   {hasOverride && (
                     <span
                       title="Custom day planner saved"
-                      className="h-2 w-2 rounded-full bg-[#6B4CE6]"
+                      className="h-2 w-2 rounded-full bg-[var(--text-secondary)]/60"
                     />
                   )}
                 </div>
@@ -157,18 +155,14 @@ export function MonthGrid({
                 {dayDeadlines.slice(0, 2).map((dl) => (
                   <span
                     key={dl.id}
-                    className={`block truncate rounded-lg px-1.5 py-0.5 text-[10px] font-bold ${
-                      dl.type === "test"
-                        ? "bg-[#F9C5C8] text-[#991B1B]"
-                        : "bg-[#FFE5CC] text-[#9A3412]"
-                    }`}
+                    className="block truncate rounded-lg bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--accent-soft-text)]"
                   >
                     {dl.type === "test" ? "Test: " : "HW: "}
                     {dl.subject}
                   </span>
                 ))}
                 {dayLogs.length > 0 && dayDeadlines.length === 0 && (
-                  <span className="block truncate text-[10px] font-semibold text-[#115E59]">
+                  <span className="block truncate text-[10px] font-semibold text-[var(--text-secondary)]">
                     {dayLogs.length} {dayLogs.length === 1 ? "topic" : "topics"}
                   </span>
                 )}

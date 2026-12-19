@@ -161,7 +161,7 @@ function DynamicChapterWorkspaceContent({
 
   const [selectedTopicId, setSelectedTopicId] = useState<string | null>(null);
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>("notes");
-  const [topicWindowOpen, setTopicWindowOpen] = useState<boolean>(false);
+  const [topicWindowOpen, setTopicWindowOpen] = useState<boolean>(true);
   const [activeTrickyWord, setActiveTrickyWord] = useState<TrickyWord | null>(
     null
   );

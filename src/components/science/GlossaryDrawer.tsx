@@ -9,6 +9,7 @@ interface GlossaryDrawerProps {
   onClose: () => void;
   chapter: ScienceChapter;
   onJumpToTopic: (topicId: string, wordKey: string) => void;
+  extraTrickyWords?: Record<string, TrickyWord>;
 }
 
 interface GlossaryEntry {
@@ -21,8 +22,13 @@ export function GlossaryDrawer({
   onClose,
   chapter,
   onJumpToTopic,
+  extraTrickyWords,
 }: GlossaryDrawerProps) {
   const [query, setQuery] = useState("");
+  const mergedTrickyWords = useMemo(
+    () => ({ ...TRICKY_WORDS, ...extraTrickyWords }),
+    [extraTrickyWords]
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -52,7 +58,7 @@ export function GlossaryDrawer({
       const tokenRegex = /\[\[([a-zA-Z0-9_-]+)(?:\|[^\]]+)?\]\]/g;
       for (const match of combined.matchAll(tokenRegex)) {
         const key = match[1];
-        const word = TRICKY_WORDS[key];
+        const word = mergedTrickyWords[key];
         if (!word) continue;
         const existing = map.get(key);
         const topicRef = { id: topic.id, number: topic.number, title: topic.title };
@@ -69,7 +75,7 @@ export function GlossaryDrawer({
     return Array.from(map.values()).sort((a, b) =>
       a.word.word.localeCompare(b.word.word)
     );
-  }, [chapter]);
+  }, [chapter, mergedTrickyWords]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

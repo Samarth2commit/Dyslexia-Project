@@ -26,7 +26,7 @@ export function StreakBanner({ streak }: StreakBannerProps) {
     >
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FF8C69] to-[#FFB38E] text-white">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-soft-text)]">
             <Flame className="h-5 w-5" strokeWidth={2.2} />
           </div>
           <div>
@@ -62,8 +62,8 @@ export function StreakBanner({ streak }: StreakBannerProps) {
                 title={`${day.date}: ${day.active ? "Studied" : "Rest"}`}
                 className={`flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold ${
                   day.active
-                    ? "bg-[#B7E8CE] text-[#14532D]"
-                    : "bg-white text-[#9CA3AF] border border-[#E5E7EB]"
+                    ? "bg-[var(--accent-soft)] text-[var(--accent-soft-text)] border border-[var(--accent-primary)]/30"
+                    : "bg-[var(--bg-surface-elevated)] text-[var(--text-secondary)] border border-[var(--border-subtle)]"
                 }`}
               >
                 {day.active ? "✓" : "·"}
@@ -79,7 +79,7 @@ export function StreakBanner({ streak }: StreakBannerProps) {
             <Sparkles className="h-3.5 w-3.5 text-[#D97706]" />
             {message}
           </span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF2EC] px-2.5 py-0.5 font-bold text-[#D95D39]">
+          <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] px-2.5 py-0.5 font-bold text-[var(--text-secondary)]">
             <Trophy className="h-3.5 w-3.5" />
             Best: {longestStreak} {longestStreak === 1 ? "day" : "days"}
           </span>

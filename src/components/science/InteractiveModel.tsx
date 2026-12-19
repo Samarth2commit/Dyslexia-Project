@@ -298,6 +298,124 @@ function TextbookDiagramSVG({ type }: { type: DiagramType }) {
         </svg>
       );
 
+    case "math-step-flow":
+      return (
+        <svg viewBox="0 0 360 190" className="w-full h-48">
+          <rect width="360" height="190" rx="20" fill="#F3F5F8" />
+          <rect x="20" y="65" width="90" height="60" rx="14" fill="#FFFFFF" stroke="#355C7D" strokeWidth="2" />
+          <text x="65" y="91" textAnchor="middle" fontSize="11" fontWeight="700" fill="#1F2A3A">1. Given</text>
+          <text x="65" y="108" textAnchor="middle" fontSize="10" fill="#516075">Identify values</text>
+          <line x1="112" y1="95" x2="132" y2="95" stroke="#355C7D" strokeWidth="2" />
+          <rect x="135" y="65" width="90" height="60" rx="14" fill="#E4EDF4" stroke="#355C7D" strokeWidth="2" />
+          <text x="180" y="91" textAnchor="middle" fontSize="11" fontWeight="700" fill="#1F2A3A">2. Formula</text>
+          <text x="180" y="108" textAnchor="middle" fontSize="10" fill="#26435C">Substitute</text>
+          <line x1="227" y1="95" x2="247" y2="95" stroke="#355C7D" strokeWidth="2" />
+          <rect x="250" y="65" width="90" height="60" rx="14" fill="#355C7D" />
+          <text x="295" y="91" textAnchor="middle" fontSize="11" fontWeight="700" fill="#FFFFFF">3. Answer</text>
+          <text x="295" y="108" textAnchor="middle" fontSize="10" fill="#E4EDF4">With units</text>
+        </svg>
+      );
+
+    case "central-dogma":
+      return (
+        <svg viewBox="0 0 360 190" className="w-full h-48">
+          <rect width="360" height="190" rx="20" fill="#EFF6FF" />
+          <rect x="16" y="55" width="88" height="76" rx="14" fill="#DBEAFE" stroke="#2563EB" strokeWidth="2" />
+          <text x="60" y="84" textAnchor="middle" fontSize="11" fontWeight="700" fill="#1E3A8A">DNA</text>
+          <text x="60" y="101" textAnchor="middle" fontSize="9.5" fill="#1E40AF">Nucleus</text>
+          <text x="60" y="116" textAnchor="middle" fontSize="9" fill="#3B82F6">T-A-C</text>
+          <line x1="106" y1="93" x2="132" y2="93" stroke="#1E3A8A" strokeWidth="2" />
+          <polygon points="136,93 128,89 128,97" fill="#1E3A8A" />
+          <text x="120" y="82" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#1E3A8A">Transcription</text>
+          <rect x="138" y="55" width="88" height="76" rx="14" fill="#FEF3C7" stroke="#D97706" strokeWidth="2" />
+          <text x="182" y="84" textAnchor="middle" fontSize="11" fontWeight="700" fill="#92400E">mRNA</text>
+          <text x="182" y="101" textAnchor="middle" fontSize="9.5" fill="#B45309">Cytoplasm</text>
+          <text x="182" y="116" textAnchor="middle" fontSize="9" fill="#D97706">A-U-G</text>
+          <line x1="228" y1="93" x2="254" y2="93" stroke="#92400E" strokeWidth="2" />
+          <polygon points="258,93 250,89 250,97" fill="#92400E" />
+          <text x="242" y="82" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#92400E">Translation</text>
+          <rect x="260" y="55" width="84" height="76" rx="14" fill="#D1FAE5" stroke="#059669" strokeWidth="2" />
+          <text x="302" y="84" textAnchor="middle" fontSize="11" fontWeight="700" fill="#065F46">Protein</text>
+          <text x="302" y="101" textAnchor="middle" fontSize="9.5" fill="#047857">Ribosome</text>
+          <text x="302" y="116" textAnchor="middle" fontSize="9" fill="#059669">Amino Acids</text>
+        </svg>
+      );
+
+    case "cellular-respiration-atp":
+      return (
+        <svg viewBox="0 0 360 190" className="w-full h-48">
+          <rect width="360" height="190" rx="20" fill="#ECFDF5" />
+          <rect x="16" y="60" width="76" height="68" rx="14" fill="#FFFFFF" stroke="#059669" strokeWidth="2" />
+          <text x="54" y="88" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="#065F46">Glycolysis</text>
+          <text x="54" y="104" textAnchor="middle" fontSize="9" fill="#047857">Cytoplasm</text>
+          <text x="54" y="118" textAnchor="middle" fontSize="9" fontWeight="700" fill="#059669">2 ATP</text>
+          <line x1="94" y1="94" x2="112" y2="94" stroke="#065F46" strokeWidth="2" />
+          <rect x="114" y="60" width="96" height="68" rx="14" fill="#D1FAE5" stroke="#059669" strokeWidth="2" />
+          <text x="162" y="88" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="#065F46">Krebs Cycle</text>
+          <text x="162" y="104" textAnchor="middle" fontSize="9" fill="#047857">Mitochondria</text>
+          <text x="162" y="118" textAnchor="middle" fontSize="9" fontWeight="700" fill="#059669">2 ATP + NADH₂</text>
+          <line x1="212" y1="94" x2="230" y2="94" stroke="#065F46" strokeWidth="2" />
+          <rect x="232" y="60" width="112" height="68" rx="14" fill="#065F46" />
+          <text x="288" y="88" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="#FFFFFF">ETC Chain</text>
+          <text x="288" y="104" textAnchor="middle" fontSize="9" fill="#A7F3D0">O₂ Acceptor</text>
+          <text x="288" y="118" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#FDE68A">34 ATP (38 Total)</text>
+        </svg>
+      );
+
+    case "green-energy-solar":
+      return (
+        <svg viewBox="0 0 360 190" className="w-full h-48">
+          <rect width="360" height="190" rx="20" fill="#FFFBEB" />
+          <circle cx="52" cy="52" r="22" fill="#F59E0B" />
+          <text x="52" y="90" textAnchor="middle" fontSize="10" fontWeight="700" fill="#92400E">Sunlight</text>
+          <line x1="78" y1="68" x2="112" y2="88" stroke="#D97706" strokeWidth="2.5" strokeDasharray="4 3" />
+          <rect x="114" y="58" width="84" height="64" rx="12" fill="#1E3A8A" stroke="#60A5FA" strokeWidth="2" />
+          <text x="156" y="86" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="#FFFFFF">Solar PV</text>
+          <text x="156" y="104" textAnchor="middle" fontSize="9.5" fill="#BFDBFE">DC Power</text>
+          <line x1="200" y1="90" x2="226" y2="90" stroke="#1E3A8A" strokeWidth="2" />
+          <rect x="228" y="64" width="56" height="52" rx="10" fill="#FFFFFF" stroke="#059669" strokeWidth="2" />
+          <text x="256" y="88" textAnchor="middle" fontSize="10" fontWeight="700" fill="#065F46">Inverter</text>
+          <text x="256" y="103" textAnchor="middle" fontSize="9" fill="#047857">DC → AC</text>
+          <line x1="286" y1="90" x2="306" y2="90" stroke="#059669" strokeWidth="2" />
+          <rect x="308" y="68" width="38" height="44" rx="8" fill="#D1FAE5" stroke="#059669" strokeWidth="2" />
+          <text x="327" y="94" textAnchor="middle" fontSize="10" fontWeight="700" fill="#065F46">Grid</text>
+        </svg>
+      );
+
+    case "food-chain-trophic":
+      return (
+        <svg viewBox="0 0 360 190" className="w-full h-48">
+          <rect width="360" height="190" rx="20" fill="#F0FDF4" />
+          <polygon points="180,22 214,58 146,58" fill="#FCA5A5" stroke="#DC2626" strokeWidth="1.5" />
+          <text x="180" y="50" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#7F1D1D">Apex 10 kcal</text>
+          <polygon points="146,60 214,60 242,96 118,96" fill="#FDE68A" stroke="#D97706" strokeWidth="1.5" />
+          <text x="180" y="82" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#92400E">Secondary Consumers (100 kcal)</text>
+          <polygon points="118,98 242,98 272,134 88,134" fill="#BFDBFE" stroke="#2563EB" strokeWidth="1.5" />
+          <text x="180" y="120" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#1E3A8A">Primary Consumers (1,000 kcal)</text>
+          <polygon points="88,136 272,136 304,172 56,172" fill="#A7F3D0" stroke="#059669" strokeWidth="1.5" />
+          <text x="180" y="158" textAnchor="middle" fontSize="10" fontWeight="700" fill="#065F46">Producers / Plants (10,000 kcal)</text>
+        </svg>
+      );
+
+    case "disaster-management-cycle":
+      return (
+        <svg viewBox="0 0 360 190" className="w-full h-48">
+          <rect width="360" height="190" rx="20" fill="#FEF2F2" />
+          <rect x="44" y="28" width="116" height="48" rx="12" fill="#DBEAFE" stroke="#2563EB" strokeWidth="2" />
+          <text x="102" y="56" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="#1E3A8A">1. Preparedness</text>
+          <rect x="200" y="28" width="116" height="48" rx="12" fill="#FEE2E2" stroke="#DC2626" strokeWidth="2" />
+          <text x="258" y="56" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="#991B1B">2. Response (112)</text>
+          <rect x="200" y="114" width="116" height="48" rx="12" fill="#FEF3C7" stroke="#D97706" strokeWidth="2" />
+          <text x="258" y="142" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="#92400E">3. Recovery</text>
+          <rect x="44" y="114" width="116" height="48" rx="12" fill="#D1FAE5" stroke="#059669" strokeWidth="2" />
+          <text x="102" y="142" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="#065F46">4. Mitigation</text>
+          <line x1="162" y1="52" x2="196" y2="52" stroke="#374151" strokeWidth="2" />
+          <line x1="258" y1="78" x2="258" y2="110" stroke="#374151" strokeWidth="2" />
+          <line x1="196" y1="138" x2="162" y2="138" stroke="#374151" strokeWidth="2" />
+          <line x1="102" y1="110" x2="102" y2="78" stroke="#374151" strokeWidth="2" />
+        </svg>
+      );
+
     default:
       return (
         <svg viewBox="0 0 360 190" className="w-full h-48">
@@ -366,6 +484,27 @@ function InteractiveSimulation({ type }: { type: SimulationType }) {
     { ore: "Cassiterite (SnO₂ + FeWO₄)", method: "Magnetic Separation", reason: "Magnetic FeWO₄ sticks to electromagnetic roller." },
     { ore: "Bauxite (Al₂O₃·2H₂O)", method: "Leaching (Bayer's)", reason: "Alumina dissolves in NaOH while gangue stays solid." },
   ];
+
+  if (type === "math-formula-explorer") {
+    const disc = m1 * m1 - 4 * 1 * m2;
+    return (
+      <div className="space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-3 text-xs font-semibold text-[var(--text-secondary)]">
+            Coefficient b: <strong className="text-[var(--text-primary)]">{m1}</strong>
+            <input type="range" min={1} max={20} value={m1} onChange={(e) => setM1(Number(e.target.value))} className="mt-2 w-full accent-[var(--accent-primary)]" />
+          </label>
+          <label className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-3 text-xs font-semibold text-[var(--text-secondary)]">
+            Constant c: <strong className="text-[var(--text-primary)]">{m2}</strong>
+            <input type="range" min={1} max={50} value={m2} onChange={(e) => setM2(Number(e.target.value))} className="mt-2 w-full accent-[var(--accent-primary)]" />
+          </label>
+        </div>
+        <div className="rounded-2xl bg-[var(--accent-soft)] px-4 py-3 text-sm font-bold text-[var(--accent-soft-text)]">
+          For x² + {m1}x + {m2} = 0 → Discriminant Δ = b² − 4ac = {disc} ({disc > 0 ? "Real & unequal" : disc === 0 ? "Real & equal" : "Not real"})
+        </div>
+      </div>
+    );
+  }
 
   if (type === "gravity-calculator") {
     const force = ((6.67e-11 * m1 * m2) / (dist * dist)).toExponential(3);
@@ -533,6 +672,132 @@ function InteractiveSimulation({ type }: { type: SimulationType }) {
   }
 
   const ore = ores[oreIdx];
+  if (type === "science2-codon-sim") {
+    const codons = [
+      { codon: "AUG", dna: "TAC", trna: "UAC", amino: "Methionine (Start Codon)" },
+      { codon: "GCA", dna: "CGT", trna: "CGU", amino: "Alanine" },
+      { codon: "UUU", dna: "AAA", trna: "AAA", amino: "Phenylalanine" },
+      { codon: "UAA", dna: "ATT", trna: "—", amino: "Stop Signal (Translation Ends)" },
+    ];
+    const selected = codons[oreIdx % codons.length];
+    return (
+      <div className="space-y-3">
+        <div className="flex flex-wrap gap-2">
+          {codons.map((c, idx) => (
+            <button
+              key={c.codon}
+              type="button"
+              onClick={() => setOreIdx(idx)}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                oreIdx % codons.length === idx ? "bg-[#111827] text-white" : "bg-[#F3ECE6] text-[#374151]"
+              }`}
+            >
+              mRNA: {c.codon}
+            </button>
+          ))}
+        </div>
+        <div className="rounded-2xl bg-[#DBEAFE] p-4 text-sm font-semibold text-[#1E3A8A] space-y-1">
+          <p>DNA Template: <strong>{selected.dna}</strong> → mRNA Codon: <strong>{selected.codon}</strong> → tRNA Anticodon: <strong>{selected.trna}</strong></p>
+          <p className="text-xs text-[#1E40AF]">Translated Output: <strong>{selected.amino}</strong></p>
+        </div>
+      </div>
+    );
+  }
+
+  if (type === "science2-atp-sim") {
+    const glucoseCount = Math.max(1, Math.min(5, Math.round(m1 / 40)));
+    const aerobic = dist <= 5;
+    const totalAtp = glucoseCount * (aerobic ? 38 : 2);
+    return (
+      <div className="space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label className="rounded-2xl bg-[#F8F5F0] p-3 text-xs font-semibold text-[#374151]">
+            Glucose Molecules: <strong className="text-[#111827]">{glucoseCount}</strong>
+            <input type="range" min={40} max={200} step={40} value={m1} onChange={(e) => setM1(Number(e.target.value))} className="mt-2 w-full accent-[#059669]" />
+          </label>
+          <label className="rounded-2xl bg-[#F8F5F0] p-3 text-xs font-semibold text-[#374151]">
+            Oxygen Supply: <strong className="text-[#111827]">{aerobic ? "Present (Aerobic)" : "Absent (Fermentation)"}</strong>
+            <input type="range" min={1} max={10} value={dist} onChange={(e) => setDist(Number(e.target.value))} className="mt-2 w-full accent-[#059669]" />
+          </label>
+        </div>
+        <div className="rounded-2xl bg-[#D1FAE5] px-4 py-3 text-sm font-bold text-[#065F46]">
+          Net Yield: {totalAtp} ATP ({aerobic ? "Glycolysis + Krebs + ETC → CO₂ + H₂O" : "Glycolysis only → Lactic Acid / Alcohol"})
+        </div>
+      </div>
+    );
+  }
+
+  if (type === "science2-solar-sim") {
+    const cellsSeries = Math.max(1, Math.round(m1 / 25));
+    const parallelStrings = Math.max(1, Math.round(m2 / 40));
+    const voltage = (cellsSeries * 0.5).toFixed(1);
+    const current = (parallelStrings * 3.0).toFixed(1);
+    const power = (Number(voltage) * Number(current)).toFixed(1);
+    return (
+      <div className="space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label className="rounded-2xl bg-[#F8F5F0] p-3 text-xs font-semibold text-[#374151]">
+            Cells in Series (adds Voltage): <strong className="text-[#111827]">{cellsSeries}</strong>
+            <input type="range" min={25} max={200} step={25} value={m1} onChange={(e) => setM1(Number(e.target.value))} className="mt-2 w-full accent-[#D97706]" />
+          </label>
+          <label className="rounded-2xl bg-[#F8F5F0] p-3 text-xs font-semibold text-[#374151]">
+            Strings in Parallel (adds Current): <strong className="text-[#111827]">{parallelStrings}</strong>
+            <input type="range" min={40} max={200} step={40} value={m2} onChange={(e) => setM2(Number(e.target.value))} className="mt-2 w-full accent-[#D97706]" />
+          </label>
+        </div>
+        <div className="rounded-2xl bg-[#FEF3C7] px-4 py-3 text-sm font-bold text-[#92400E]">
+          DC Output: {voltage} V × {current} A = {power} W (→ Inverter converts DC to AC)
+        </div>
+      </div>
+    );
+  }
+
+  if (type === "science2-trophic-sim") {
+    const producerEnergy = Math.max(1000, m1 * 100);
+    return (
+      <div className="space-y-3">
+        <label className="block rounded-2xl bg-[#F8F5F0] p-3 text-xs font-semibold text-[#374151]">
+          Producer Solar Energy Captured: <strong className="text-[#111827]">{producerEnergy.toLocaleString()} kcal</strong>
+          <input type="range" min={10} max={200} step={10} value={m1} onChange={(e) => setM1(Number(e.target.value))} className="mt-2 w-full accent-[#059669]" />
+        </label>
+        <div className="rounded-2xl bg-[#D1FAE5] px-4 py-3 text-xs sm:text-sm font-bold text-[#065F46]">
+          10% Law Flow → Producers: {producerEnergy.toLocaleString()} → Herbivores: {(producerEnergy * 0.1).toLocaleString()} → Carnivores: {(producerEnergy * 0.01).toLocaleString()} → Apex: {(producerEnergy * 0.001).toLocaleString()} kcal
+        </div>
+      </div>
+    );
+  }
+
+  if (type === "science2-disaster-sim") {
+    const drills = [
+      { name: "Earthquake", action: "Drop, Cover & Hold under a sturdy desk. Stay away from glass/balconies; never use lifts." },
+      { name: "Flood", action: "Move to higher ground immediately. Switch off main electricity/gas and avoid wading in fast currents." },
+      { name: "Fire", action: "Crawl low under smoke, cover nose with wet cloth, use stairs (never elevator), call 101 / 112." },
+      { name: "Snakebite", action: "Keep victim calm & limb immobilized below heart level. Do NOT cut/suck wound; rush to hospital." },
+    ];
+    const drill = drills[oreIdx % drills.length];
+    return (
+      <div className="space-y-3">
+        <div className="flex flex-wrap gap-2">
+          {drills.map((d, idx) => (
+            <button
+              key={d.name}
+              type="button"
+              onClick={() => setOreIdx(idx)}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                oreIdx % drills.length === idx ? "bg-[#111827] text-white" : "bg-[#F3ECE6] text-[#374151]"
+              }`}
+            >
+              {d.name}
+            </button>
+          ))}
+        </div>
+        <div className="rounded-2xl bg-[#FEE2E2] p-4 text-sm font-semibold text-[#991B1B]">
+          <p>Immediate Action ({drill.name}): {drill.action}</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
@@ -675,6 +940,31 @@ const DIAGRAM_LABELS: Record<DiagramType, DiagramLabel[]> = {
   "froth-floatation": [
     { label: "Hydrophobic Sulphide Ore", definition: "Pine oil wets sulphide ore particles, which attach to air bubbles and float in the froth." },
     { label: "Hydrophilic Gangue", definition: "Earthy impurities get wetted by water and settle at the bottom of the tank." },
+  ],
+  "math-step-flow": [
+    { label: "1. Given", definition: "List all known values and coefficients clearly before solving." },
+    { label: "2. Formula", definition: "Write the standard Maharashtra SSC formula and substitute carefully." },
+    { label: "3. Final Answer", definition: "Compute the result and include proper units or conclusion." },
+  ],
+  "central-dogma": [
+    { label: "Transcription", definition: "mRNA is synthesized from a DNA template inside the nucleus using RNA polymerase." },
+    { label: "Translation", definition: "Ribosomes read mRNA triplet codons; tRNA brings matching amino acids to form a protein." },
+  ],
+  "cellular-respiration-atp": [
+    { label: "Glycolysis (2 ATP)", definition: "Occurs in the cytoplasm; glucose splits into two molecules of pyruvic acid." },
+    { label: "Krebs + ETC (36 ATP)", definition: "Occurs in mitochondria; NADH₂ and FADH₂ donate electrons to generate 38 total ATP." },
+  ],
+  "green-energy-solar": [
+    { label: "Photovoltaic Effect", definition: "Silicon solar cells directly convert sunlight into DC electricity without turbines." },
+    { label: "Inverter (DC → AC)", definition: "Converts DC power from solar panels into AC power for homes and the electric grid." },
+  ],
+  "food-chain-trophic": [
+    { label: "10% Energy Law", definition: "Only about 10% of energy passes from one trophic level to the next; 90% is lost as heat." },
+    { label: "Producers", definition: "Green plants capture solar energy by photosynthesis to anchor the entire food chain." },
+  ],
+  "disaster-management-cycle": [
+    { label: "Preparedness & Mitigation", definition: "Mock drills, early warnings, and planning before a disaster strikes." },
+    { label: "Response & Recovery", definition: "Immediate rescue (112/108), first aid, and long-term rehabilitation." },
   ],
 };
 

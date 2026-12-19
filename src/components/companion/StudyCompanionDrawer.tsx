@@ -239,12 +239,12 @@ export function StudyCompanionDrawer({
 
           <div className="flex items-center gap-1.5 shrink-0">
             <Link
-              href="/wellbeing"
+              href="/calendar"
               onClick={onClose}
-              title="Open Study Heatmap & Progress"
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FEF3C7] border border-[#F59E0B]/40 text-[11px] font-bold text-[#92400E] hover:opacity-90"
+              title="Open Topic Mastery Heatmap"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] text-[11px] font-bold text-[var(--text-primary)] hover:border-[var(--accent-primary)] transition-colors"
             >
-              <Flame className="w-3 h-3 text-[#EA580C]" />
+              <Flame className="w-3 h-3 text-[var(--accent-text)]" />
               <span>Heatmap</span>
             </Link>
             <button

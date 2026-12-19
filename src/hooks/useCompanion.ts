@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { SCIENCE1_CHAPTERS } from "@/data/science1-data";
+import { SCIENCE2_CHAPTERS } from "@/data/science2-data";
+import { getSubjectChapters, SSC_SUBJECTS } from "@/data/ssc-syllabus";
 import { BACKEND_URL } from "@/lib/textbook-api";
 import { fetchBackendCompanionHistory } from "@/lib/platform-api";
 import { buildOfflineCompanionAnswer } from "@/lib/companionFallback";
@@ -139,6 +141,51 @@ export function useCompanion() {
         subjectName: "Science And Technology 1",
       };
     }
+    const sci2Match = pathname.match(/^\/study\/science-2\/([^/]+)/);
+    if (sci2Match) {
+      const chapId = sci2Match[1];
+      const chap = SCIENCE2_CHAPTERS.find((c) => c.id === chapId);
+      return {
+        pathname,
+        bookId: "science-2",
+        subjectName: "Science And Technology 2",
+        chapterNumber: chap?.number,
+        chapterTitle: chap?.title,
+        topicId: topicOverride.topicId ?? chap?.topics[0]?.id,
+        topicTitle: topicOverride.topicTitle ?? chap?.topics[0]?.title,
+      };
+    }
+    if (pathname.startsWith("/study/science-2")) {
+      return {
+        pathname,
+        bookId: "science-2",
+        subjectName: "Science And Technology 2",
+      };
+    }
+    const studyMatch = pathname.match(/^\/study\/([^/]+)(?:\/([^/]+))?/);
+    if (studyMatch) {
+      const bookId = decodeURIComponent(studyMatch[1]);
+      const rawChap = studyMatch[2] ? decodeURIComponent(studyMatch[2]) : undefined;
+      const subj = SSC_SUBJECTS.find((s) => s.id === bookId);
+      const chapObj =
+        subj && rawChap
+          ? getSubjectChapters(subj).find((c) => c.id === rawChap || String(Number(c.number)) === rawChap)
+          : undefined;
+      const parsedNum = chapObj
+        ? Number(chapObj.number)
+        : rawChap
+        ? Number(rawChap.replace(/\D+/g, "")) || undefined
+        : undefined;
+      return {
+        pathname,
+        bookId,
+        subjectName: subj?.name || bookId.replace(/-/g, " "),
+        chapterNumber: parsedNum,
+        chapterTitle: chapObj?.title,
+        topicId: topicOverride.topicId,
+        topicTitle: topicOverride.topicTitle ?? chapObj?.title,
+      };
+    }
     if (pathname.startsWith("/study")) {
       return {
         pathname,
@@ -185,6 +232,11 @@ export function useCompanion() {
       setMood("thinking");
 
       try {
+        let wellbeingMood: string | null = null;
+        try {
+          wellbeingMood = window.localStorage.getItem("ssc_wellbeing_mood");
+        } catch {}
+
         const res = await fetch(`${BACKEND_URL}/api/companion/ask`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -196,6 +248,7 @@ export function useCompanion() {
             topic_title: context.topicTitle ?? null,
             scope,
             mode,
+            wellbeing_mood: wellbeingMood,
             chat_history: updatedWithUser.slice(-6).map((m) => ({
               role: m.role,
               content: m.content,

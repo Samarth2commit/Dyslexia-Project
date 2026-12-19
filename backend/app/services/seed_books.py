@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gc
 import logging
 from pathlib import Path
 from typing import Any
@@ -346,4 +347,5 @@ def seed_all_core_books(force: bool = False) -> dict[str, Any]:
             seeded.append(spec["book_id"])
         else:
             skipped.append(spec["book_id"])
+        gc.collect()
     return {"seeded": seeded, "skipped": skipped}
