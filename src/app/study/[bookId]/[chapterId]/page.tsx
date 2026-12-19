@@ -24,6 +24,7 @@ import {
 import { RocketTrajectory } from "@/components/science/RocketTrajectory";
 import { LibraryModeGrid } from "@/components/science/LibraryModeGrid";
 import { AdaptiveReader } from "@/components/science/AdaptiveReader";
+import { InteractiveModel } from "@/components/science/InteractiveModel";
 import { TrickyWordModal } from "@/components/science/TrickyWordModal";
 import { SolvedExampleCard } from "@/components/science/SolvedExampleCard";
 import { MasteryToolkit } from "@/components/science/MasteryToolkit";
@@ -419,29 +420,41 @@ function DynamicChapterWorkspaceContent({
           )}
 
           {workspaceTab === "visuals" && (
-            <div className="rounded-3xl bg-white border border-[#F0E8E0] p-6 space-y-4">
-              <div>
-                <h3 className="text-base font-extrabold text-[#111827]">
-                  {visualsData?.title ?? `${chapter.title} — Concept Flow`}
-                </h3>
-                <p className="text-xs text-[#6B7280] mt-1">
-                  {visualsData?.caption ?? "Step-by-step visual breakdown grounded in your textbook."}
-                </p>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {(visualsData?.steps ?? []).map((st) => (
-                  <div
-                    key={st.step}
-                    className="rounded-2xl bg-[#FFF8F2] border border-[#F3ECE6] p-4 space-y-1"
-                  >
-                    <span className="inline-block rounded-full bg-[#FF8C69] text-white px-2.5 py-0.5 text-[11px] font-extrabold">
-                      Step {st.step}
-                    </span>
-                    <h4 className="text-sm font-bold text-[#111827]">{st.label}</h4>
-                    <p className="text-xs text-[#4B5563] leading-relaxed">{st.detail}</p>
+            <div className="space-y-5">
+              <InteractiveModel
+                diagramType={activeTopic.diagramType}
+                diagramTitle={activeTopic.diagramTitle}
+                diagramCaption={activeTopic.diagramCaption}
+                simulationType={activeTopic.simulationType}
+                simulationTitle={activeTopic.simulationTitle}
+              />
+
+              {visualsData && visualsData.steps && visualsData.steps.length > 0 && (
+                <div className="rounded-3xl bg-white border border-[#F0E8E0] p-6 space-y-4">
+                  <div>
+                    <h3 className="text-base font-extrabold text-[#111827]">
+                      {visualsData.title ?? `${chapter.title} — Concept Flow`}
+                    </h3>
+                    <p className="text-xs text-[#6B7280] mt-1">
+                      {visualsData.caption ?? "Step-by-step visual breakdown grounded in your textbook."}
+                    </p>
                   </div>
-                ))}
-              </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {visualsData.steps.map((st) => (
+                      <div
+                        key={st.step}
+                        className="rounded-2xl bg-[#FFF8F2] border border-[#F3ECE6] p-4 space-y-1"
+                      >
+                        <span className="inline-block rounded-full bg-[#FF8C69] text-white px-2.5 py-0.5 text-[11px] font-extrabold">
+                          Step {st.step}
+                        </span>
+                        <h4 className="text-sm font-bold text-[#111827]">{st.label}</h4>
+                        <p className="text-xs text-[#4B5563] leading-relaxed">{st.detail}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

@@ -1,8 +1,33 @@
 "use client";
 
-import { useState } from "react";
-import { RotateCcw, Sparkles, Sliders } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Pause, Play, RotateCcw, Sparkles, Sliders } from "lucide-react";
 import { DiagramType, SimulationType } from "@/data/science1-data";
+
+function useRafPhase(isPlaying: boolean, speed = 1): number {
+  const [phase, setPhase] = useState(0);
+  const lastRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!isPlaying) {
+      lastRef.current = null;
+      return;
+    }
+    let rafId = 0;
+    const tick = (now: number) => {
+      if (lastRef.current !== null) {
+        const dt = Math.min(0.05, (now - lastRef.current) / 1000);
+        setPhase((prev) => (prev + dt * speed) % 1000);
+      }
+      lastRef.current = now;
+      rafId = window.requestAnimationFrame(tick);
+    };
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [isPlaying, speed]);
+
+  return phase;
+}
 
 interface InteractiveModelProps {
   diagramType: DiagramType;
@@ -12,14 +37,23 @@ interface InteractiveModelProps {
   simulationTitle: string;
 }
 
-function TextbookDiagramSVG({ type }: { type: DiagramType }) {
+function TextbookDiagramSVG({ type, isPlaying }: { type: DiagramType; isPlaying: boolean }) {
+  const phase = useRafPhase(isPlaying, 1);
+  const t01 = (phase % 3) / 3;
+  const appleY = 30 + t01 * t01 * 56;
+  const orbitAngle = (phase * 0.6) % (Math.PI * 2);
+  const planetX = 180 + Math.cos(orbitAngle) * 130;
+  const planetY = 95 + Math.sin(orbitAngle) * 62;
+  const stoneX = 150 + Math.cos(orbitAngle) * 58;
+  const stoneY = 95 + Math.sin(orbitAngle) * 58;
+  const dashOffset = -(phase * 28) % 40;
+
   switch (type) {
     case "gravitation-apple-moon":
     case "tides-earth-moon":
       return (
         <svg viewBox="0 0 360 205" className="w-full h-52">
           <rect width="360" height="205" rx="20" fill="#EFF6FF" />
-          {/* Moon Circular/Elliptical Orbit Path around Earth */}
           <ellipse
             cx="165"
             cy="108"
@@ -29,55 +63,33 @@ function TextbookDiagramSVG({ type }: { type: DiagramType }) {
             stroke="#93C5FD"
             strokeWidth="2"
             strokeDasharray="6 4"
+            strokeDashoffset={dashOffset}
           />
-
-          {/* Earth with Tilted Axial Rotation */}
           <g transform="translate(165, 108)">
-            {/* Tilted Rotation Axis */}
             <line x1="-14" y1="-58" x2="14" y2="58" stroke="#1E3A8A" strokeWidth="2" strokeDasharray="3 3" />
             <circle cx="0" cy="0" r="38" fill="#60A5FA" />
-            {/* Rotating landmass band */}
-            <g>
+            <g transform={`rotate(${isPlaying ? (phase * 36) % 360 : 0})`}>
               <path d="M-22 -14 Q0 -26 20 -6 Q12 18 -18 14 Z" fill="#34D399" opacity="0.9" />
-              <animateTransform
-                attributeName="transform"
-                type="rotate"
-                from="0 0 0"
-                to="360 0 0"
-                dur="10s"
-                repeatCount="indefinite"
-              />
             </g>
-            {/* Axial rotation curved arrow */}
             <path d="M-16 -46 Q0 -54 16 -46" fill="none" stroke="#1E3A8A" strokeWidth="2" />
             <polygon points="16,-46 10,-50 11,-42" fill="#1E3A8A" />
             <text x="0" y="54" textAnchor="middle" fontSize="10" fontWeight="700" fill="#1E3A8A">
               Earth (Axial Rotation)
             </text>
           </g>
-
-          {/* Animated Moon Revolving Around Earth */}
-          <g>
-            <circle cx="290" cy="108" r="14" fill="#CBD5E1" stroke="#475569" strokeWidth="2" />
-            <text x="290" y="134" textAnchor="middle" fontSize="10" fontWeight="700" fill="#334155">
-              Moon (Orbit)
+          <g transform={`translate(${165 + Math.cos(orbitAngle) * 125}, ${108 + Math.sin(orbitAngle) * 72})`}>
+            <circle cx="0" cy="0" r="14" fill="#CBD5E1" stroke="#475569" strokeWidth="2" />
+            <text x="0" y="25" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#334155">
+              Moon
             </text>
-            <animateTransform
-              attributeName="transform"
-              type="rotate"
-              from="0 165 108"
-              to="360 165 108"
-              dur="8s"
-              repeatCount="indefinite"
-            />
           </g>
-
-          {/* Sky-to-Ground Free Fall Apple */}
-          <circle cx="54" cy="30" r="6" fill="#EF4444" />
-          <line x1="54" y1="38" x2="54" y2="86" stroke="#DC2626" strokeWidth="2" strokeDasharray="4 3" />
-          <polygon points="54,88 50,80 58,80" fill="#DC2626" />
-          <text x="64" y="42" fontSize="10" fontWeight="700" fill="#991B1B">
-            Free Fall (g = 9.8 m/s²)
+          {/* Animated Falling Apple + Velocity Vector */}
+          <line x1="54" y1="30" x2="54" y2="96" stroke="#FCA5A5" strokeWidth="2" strokeDasharray="4 3" />
+          <circle cx="54" cy={appleY} r="6.5" fill="#EF4444" />
+          <line x1="54" y1={appleY + 6} x2="54" y2={appleY + 14 + t01 * 12} stroke="#DC2626" strokeWidth="2.5" />
+          <polygon points={`54,${appleY + 18 + t01 * 12} 50,${appleY + 11 + t01 * 12} 58,${appleY + 11 + t01 * 12}`} fill="#DC2626" />
+          <text x="66" y="42" fontSize="10" fontWeight="700" fill="#991B1B">
+            Free Fall (v = gt)
           </text>
         </svg>
       );
@@ -86,23 +98,26 @@ function TextbookDiagramSVG({ type }: { type: DiagramType }) {
       return (
         <svg viewBox="0 0 360 190" className="w-full h-48">
           <rect width="360" height="190" rx="20" fill="#FFFDF7" />
-          <circle cx="150" cy="95" r="58" fill="none" stroke="#93C5FD" strokeWidth="2.5" strokeDasharray="6 4" />
+          <circle cx="150" cy="95" r="58" fill="none" stroke="#93C5FD" strokeWidth="2.5" strokeDasharray="6 4" strokeDashoffset={dashOffset} />
           <circle cx="150" cy="95" r="8" fill="#FF8C69" />
           <text x="150" y="118" textAnchor="middle" fontSize="10" fontWeight="700" fill="#9A3412">
             Centre
           </text>
-          {/* Stone */}
-          <circle cx="150" cy="37" r="9" fill="#374151" />
-          {/* Centripetal arrow */}
-          <line x1="150" y1="48" x2="150" y2="83" stroke="#EF4444" strokeWidth="2.5" />
-          <text x="156" y="68" fontSize="10" fontWeight="700" fill="#DC2626">
-            Centripetal Force
+          <line x1={stoneX} y1={stoneY} x2="150" y2="95" stroke="#EF4444" strokeWidth="2.5" />
+          <line
+            x1={stoneX}
+            y1={stoneY}
+            x2={stoneX - Math.sin(orbitAngle) * 44}
+            y2={stoneY + Math.cos(orbitAngle) * 44}
+            stroke="#10B981"
+            strokeWidth="2.5"
+          />
+          <circle cx={stoneX} cy={stoneY} r="9" fill="#374151" />
+          <text x="275" y="34" textAnchor="middle" fontSize="10" fontWeight="700" fill="#047857">
+            Tangent Velocity (Green)
           </text>
-          {/* Tangent arrow */}
-          <line x1="160" y1="37" x2="295" y2="37" stroke="#10B981" strokeWidth="2.5" />
-          <polygon points="295,37 286,32 286,42" fill="#10B981" />
-          <text x="235" y="26" textAnchor="middle" fontSize="10" fontWeight="700" fill="#047857">
-            Tangent Velocity (if released)
+          <text x="275" y="50" textAnchor="middle" fontSize="10" fontWeight="700" fill="#DC2626">
+            Centripetal Force (Red)
           </text>
         </svg>
       );
@@ -112,17 +127,15 @@ function TextbookDiagramSVG({ type }: { type: DiagramType }) {
         <svg viewBox="0 0 360 190" className="w-full h-48">
           <rect width="360" height="190" rx="20" fill="#F8FAFC" />
           <ellipse cx="180" cy="95" rx="130" ry="62" fill="none" stroke="#64748B" strokeWidth="2.5" />
-          {/* Sun at focus F1 */}
+          <path d="M115 95 L55 72 A130 62 0 0 0 55 118 Z" fill="#93C5FD" opacity={0.45 + 0.25 * Math.sin(phase * 2)} />
+          <path d="M115 95 L292 66 A130 62 0 0 1 298 112 Z" fill="#93C5FD" opacity={0.45 + 0.25 * Math.cos(phase * 2)} />
+          <line x1="115" y1="95" x2={planetX} y2={planetY} stroke="#F59E0B" strokeWidth="1.5" strokeDasharray="4 3" />
           <circle cx="115" cy="95" r="14" fill="#F59E0B" />
           <text x="115" y="122" textAnchor="middle" fontSize="10" fontWeight="700" fill="#B45309">
             Sun (Focus)
           </text>
-          {/* Equal Area Sector 1 */}
-          <path d="M115 95 L55 72 A130 62 0 0 0 55 118 Z" fill="#93C5FD" opacity="0.65" />
-          {/* Equal Area Sector 2 */}
-          <path d="M115 95 L292 66 A130 62 0 0 1 298 112 Z" fill="#93C5FD" opacity="0.65" />
-          <circle cx="295" cy="88" r="7" fill="#2563EB" />
-          <text x="255" y="145" fontSize="10" fontWeight="700" fill="#1E40AF">
+          <circle cx={planetX} cy={planetY} r="7.5" fill="#2563EB" />
+          <text x="245" y="170" textAnchor="middle" fontSize="10" fontWeight="700" fill="#1E40AF">
             Area 1 = Area 2 in equal time
           </text>
         </svg>
@@ -133,6 +146,9 @@ function TextbookDiagramSVG({ type }: { type: DiagramType }) {
       return (
         <svg viewBox="0 0 360 190" className="w-full h-48">
           <rect width="360" height="190" rx="20" fill="#F0FDF4" />
+          <line x1="124" y1="90" x2="230" y2="90" stroke="#374151" strokeWidth="2" strokeDasharray="5 4" strokeDashoffset={dashOffset} />
+          <circle cx={140 + ((phase * 40) % 75)} cy="90" r="4" fill="#2563EB" />
+          <circle cx={220 - ((phase * 40) % 75)} cy="90" r="4" fill="#059669" />
           <circle cx="95" cy="90" r="24" fill="#3B82F6" />
           <text x="95" y="94" textAnchor="middle" fontSize="12" fontWeight="700" fill="#FFF">
             m₁
@@ -141,8 +157,7 @@ function TextbookDiagramSVG({ type }: { type: DiagramType }) {
           <text x="265" y="94" textAnchor="middle" fontSize="12" fontWeight="700" fill="#FFF">
             m₂
           </text>
-          <line x1="124" y1="90" x2="230" y2="90" stroke="#374151" strokeWidth="2" strokeDasharray="4 4" />
-          <text x="177" y="82" textAnchor="middle" fontSize="11" fontWeight="700" fill="#111827">
+          <text x="177" y="75" textAnchor="middle" fontSize="11" fontWeight="700" fill="#111827">
             d (distance)
           </text>
           <text x="180" y="152" textAnchor="middle" fontSize="12" fontWeight="700" fill="#1E3A8A">
@@ -181,13 +196,26 @@ function TextbookDiagramSVG({ type }: { type: DiagramType }) {
         </svg>
       );
 
-    case "heat-phase-graph":
+    case "heat-phase-graph": {
+      const tracerT = (phase * 0.35) % 1;
+      const tracerX =
+        tracerT < 0.33
+          ? 50 + (tracerT / 0.33) * 70
+          : tracerT < 0.66
+          ? 120 + ((tracerT - 0.33) / 0.33) * 100
+          : 220 + ((tracerT - 0.66) / 0.34) * 90;
+      const tracerY =
+        tracerT < 0.33
+          ? 145
+          : tracerT < 0.66
+          ? 145 - ((tracerT - 0.33) / 0.33) * 90
+          : 55;
+      const vibAmp = tracerT < 0.33 ? 1.5 : tracerT < 0.66 ? 3.5 : 6;
       return (
         <svg viewBox="0 0 360 190" className="w-full h-48">
           <rect width="360" height="190" rx="20" fill="#FFF7ED" />
           <line x1="45" y1="22" x2="45" y2="155" stroke="#374151" strokeWidth="2" />
           <line x1="45" y1="155" x2="330" y2="155" stroke="#374151" strokeWidth="2" />
-          {/* AB flat 0C, BC ramp, CD flat 100C */}
           <polyline
             points="50,145 120,145 220,55 310,55"
             fill="none"
@@ -195,11 +223,25 @@ function TextbookDiagramSVG({ type }: { type: DiagramType }) {
             strokeWidth="3.5"
             strokeLinecap="round"
           />
+          <circle cx={tracerX} cy={tracerY} r="6.5" fill="#DC2626" stroke="#FFFFFF" strokeWidth="2" />
+          {/* Live Molecular Vibration Indicator */}
+          <g transform="translate(278, 108)">
+            <rect x="-26" y="-22" width="52" height="44" rx="10" fill="#FFFFFF" stroke="#FDBA74" strokeWidth="1.5" />
+            {[0, 1, 2, 3].map((idx) => (
+              <circle
+                key={idx}
+                cx={-10 + (idx % 2) * 20 + Math.sin(phase * (4 + idx) + idx) * vibAmp}
+                cy={-8 + Math.floor(idx / 2) * 16 + Math.cos(phase * (5 + idx) + idx) * vibAmp}
+                r="4"
+                fill={tracerT < 0.33 ? "#2563EB" : tracerT < 0.66 ? "#EA580C" : "#DC2626"}
+              />
+            ))}
+          </g>
           <text x="85" y="137" textAnchor="middle" fontSize="10" fontWeight="700" fill="#9A3412">
             AB: Melting 0°C
           </text>
-          <text x="190" y="106" fontSize="10" fontWeight="700" fill="#1E40AF">
-            BC: Water Heating
+          <text x="175" y="92" fontSize="10" fontWeight="700" fill="#1E40AF">
+            BC: Heating
           </text>
           <text x="265" y="45" textAnchor="middle" fontSize="10" fontWeight="700" fill="#9A3412">
             CD: Boiling 100°C
@@ -209,6 +251,7 @@ function TextbookDiagramSVG({ type }: { type: DiagramType }) {
           </text>
         </svg>
       );
+    }
 
     case "anomalous-water":
     case "regelation-wire":
@@ -298,23 +341,116 @@ function TextbookDiagramSVG({ type }: { type: DiagramType }) {
         </svg>
       );
 
-    case "math-step-flow":
+    case "math-step-flow": {
+      const activeStep = Math.floor(phase * 0.8) % 3;
       return (
         <svg viewBox="0 0 360 190" className="w-full h-48">
           <rect width="360" height="190" rx="20" fill="#F3F5F8" />
-          <rect x="20" y="65" width="90" height="60" rx="14" fill="#FFFFFF" stroke="#355C7D" strokeWidth="2" />
+          <rect x="20" y="65" width="90" height="60" rx="14" fill={activeStep === 0 ? "#DBEAFE" : "#FFFFFF"} stroke="#355C7D" strokeWidth={activeStep === 0 ? 3 : 2} />
           <text x="65" y="91" textAnchor="middle" fontSize="11" fontWeight="700" fill="#1F2A3A">1. Given</text>
           <text x="65" y="108" textAnchor="middle" fontSize="10" fill="#516075">Identify values</text>
-          <line x1="112" y1="95" x2="132" y2="95" stroke="#355C7D" strokeWidth="2" />
-          <rect x="135" y="65" width="90" height="60" rx="14" fill="#E4EDF4" stroke="#355C7D" strokeWidth="2" />
+          <line x1="112" y1="95" x2="132" y2="95" stroke="#355C7D" strokeWidth="2.5" strokeDasharray="4 3" strokeDashoffset={dashOffset} />
+          <rect x="135" y="65" width="90" height="60" rx="14" fill={activeStep === 1 ? "#DBEAFE" : "#E4EDF4"} stroke="#355C7D" strokeWidth={activeStep === 1 ? 3 : 2} />
           <text x="180" y="91" textAnchor="middle" fontSize="11" fontWeight="700" fill="#1F2A3A">2. Formula</text>
           <text x="180" y="108" textAnchor="middle" fontSize="10" fill="#26435C">Substitute</text>
-          <line x1="227" y1="95" x2="247" y2="95" stroke="#355C7D" strokeWidth="2" />
-          <rect x="250" y="65" width="90" height="60" rx="14" fill="#355C7D" />
+          <line x1="227" y1="95" x2="247" y2="95" stroke="#355C7D" strokeWidth="2.5" strokeDasharray="4 3" strokeDashoffset={dashOffset} />
+          <rect x="250" y="65" width="90" height="60" rx="14" fill={activeStep === 2 ? "#1E40AF" : "#355C7D"} />
           <text x="295" y="91" textAnchor="middle" fontSize="11" fontWeight="700" fill="#FFFFFF">3. Answer</text>
           <text x="295" y="108" textAnchor="middle" fontSize="10" fill="#E4EDF4">With units</text>
         </svg>
       );
+    }
+
+    case "algebra-linear-graph": {
+      const pulseR = 6 + Math.sin(phase * 3) * 2.5;
+      return (
+        <svg viewBox="0 0 360 190" className="w-full h-48">
+          <rect width="360" height="190" rx="20" fill="#F8FAFC" />
+          <line x1="40" y1="95" x2="320" y2="95" stroke="#CBD5E1" strokeWidth="1.5" />
+          <line x1="180" y1="20" x2="180" y2="170" stroke="#CBD5E1" strokeWidth="1.5" />
+          <line x1="70" y1="150" x2="290" y2="40" stroke="#2563EB" strokeWidth="3" strokeDasharray="6 4" strokeDashoffset={dashOffset} />
+          <line x1="70" y1="45" x2="290" y2="155" stroke="#059669" strokeWidth="3" strokeDasharray="6 4" strokeDashoffset={-dashOffset} />
+          <circle cx="185" cy="92.5" r={pulseR + 5} fill="#F59E0B" opacity="0.28" />
+          <circle cx="185" cy="92.5" r="5.5" fill="#D97706" stroke="#FFFFFF" strokeWidth="2" />
+          <text x="242" y="82" fontSize="10" fontWeight="700" fill="#B45309">Solution (x, y)</text>
+          <text x="95" y="38" fontSize="9.5" fontWeight="700" fill="#059669">Line 2</text>
+          <text x="265" y="38" fontSize="9.5" fontWeight="700" fill="#2563EB">Line 1</text>
+        </svg>
+      );
+    }
+
+    case "algebra-quadratic-parabola": {
+      const u = (phase * 0.5) % 1;
+      const px = 85 + u * 190;
+      const normX = (px - 180) / 55;
+      const py = 148 - normX * normX * 32;
+      return (
+        <svg viewBox="0 0 360 190" className="w-full h-48">
+          <rect width="360" height="190" rx="20" fill="#EFF6FF" />
+          <line x1="40" y1="125" x2="320" y2="125" stroke="#94A3B8" strokeWidth="1.5" />
+          <line x1="180" y1="20" x2="180" y2="170" stroke="#94A3B8" strokeWidth="1.5" />
+          <path d="M 85 45 Q 180 250 275 45" fill="none" stroke="#2563EB" strokeWidth="3.5" />
+          <circle cx="133" cy="125" r="4.5" fill="#059669" />
+          <circle cx="227" cy="125" r="4.5" fill="#059669" />
+          <circle cx={px} cy={py} r="6" fill="#EA580C" stroke="#FFFFFF" strokeWidth="2" />
+          <text x="180" y="168" textAnchor="middle" fontSize="10" fontWeight="700" fill="#1E3A8A">
+            y = ax² + bx + c (Parabola &amp; Roots)
+          </text>
+        </svg>
+      );
+    }
+
+    case "algebra-ap-jumps": {
+      const hopStep = Math.floor(phase * 1.1) % 4;
+      const startX = 60 + hopStep * 65;
+      return (
+        <svg viewBox="0 0 360 190" className="w-full h-48">
+          <rect width="360" height="190" rx="20" fill="#F0FDF4" />
+          <line x1="35" y1="125" x2="325" y2="125" stroke="#374151" strokeWidth="2.5" />
+          {[0, 1, 2, 3, 4].map((i) => {
+            const cx = 60 + i * 65;
+            return (
+              <g key={i}>
+                <circle cx={cx} cy="125" r={i === hopStep + 1 ? 7 : 5} fill={i <= hopStep + 1 ? "#059669" : "#94A3B8"} />
+                <text x={cx} y="148" textAnchor="middle" fontSize="10" fontWeight="700" fill="#065F46">
+                  t{i + 1}
+                </text>
+              </g>
+            );
+          })}
+          <path d={`M ${startX} 120 Q ${startX + 32.5} 70 ${startX + 65} 120`} fill="none" stroke="#EA580C" strokeWidth="3" />
+          <text x={startX + 32.5} y="78" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="#C2410C">
+            +d
+          </text>
+        </svg>
+      );
+    }
+
+    case "algebra-probability-spinner": {
+      const spinDeg = (phase * 110) % 360;
+      return (
+        <svg viewBox="0 0 360 190" className="w-full h-48">
+          <rect width="360" height="190" rx="20" fill="#FEFCE8" />
+          <g transform="translate(180, 98)">
+            <circle cx="0" cy="0" r="62" fill="#FFFFFF" stroke="#374151" strokeWidth="2.5" />
+            {[0, 60, 120, 180, 240, 300].map((ang, i) => (
+              <g key={ang} transform={`rotate(${ang})`}>
+                <line x1="0" y1="0" x2="0" y2="-62" stroke="#94A3B8" strokeWidth="1.5" />
+                <text x="18" y="-32" fontSize="11" fontWeight="700" fill="#1E293B">{i + 1}</text>
+              </g>
+            ))}
+            <g transform={`rotate(${spinDeg})`}>
+              <line x1="0" y1="8" x2="0" y2="-48" stroke="#DC2626" strokeWidth="3.5" strokeLinecap="round" />
+              <polygon points="0,-54 -5,-42 5,-42" fill="#DC2626" />
+            </g>
+            <circle cx="0" cy="0" r="6" fill="#111827" />
+          </g>
+          <text x="180" y="178" textAnchor="middle" fontSize="10" fontWeight="700" fill="#854D0E">
+            P(E) = n(E) / n(S)
+          </text>
+        </svg>
+      );
+    }
 
     case "central-dogma":
       return (
@@ -435,11 +571,24 @@ function TextbookDiagramSVG({ type }: { type: DiagramType }) {
   }
 }
 
-function InteractiveSimulation({ type }: { type: SimulationType }) {
+function InteractiveSimulation({ type, isPlaying }: { type: SimulationType; isPlaying: boolean }) {
+  const phase = useRafPhase(isPlaying, 1.2);
   // Ch 1 Gravity Calculator
   const [m1, setM1] = useState(75);
   const [m2, setM2] = useState(80);
-  const [dist, setDist] = useState(1);
+  const [dist, setDist] = useState(2);
+
+  // Algebra Linear / Quadratic / AP / Probability states
+  const [linSlope, setLinSlope] = useState(1);
+  const [linIntercept, setLinIntercept] = useState(0);
+  const [quadA, setQuadA] = useState(1);
+  const [quadB, setQuadB] = useState(-2);
+  const [quadC, setQuadC] = useState(-3);
+  const [apFirst, setApFirst] = useState(2);
+  const [apDiff, setApDiff] = useState(3);
+  const [probTarget, setProbTarget] = useState(4);
+  const [probRolls, setProbRolls] = useState<number[]>([4, 2, 6, 4]);
+  const [manualSpinAngle, setManualSpinAngle] = useState(0);
 
   // Ch 1 Earth vs Moon
   const [earthJump, setEarthJump] = useState(1.2);
@@ -485,10 +634,206 @@ function InteractiveSimulation({ type }: { type: SimulationType }) {
     { ore: "Bauxite (Al₂O₃·2H₂O)", method: "Leaching (Bayer's)", reason: "Alumina dissolves in NaOH while gangue stays solid." },
   ];
 
-  if (type === "math-formula-explorer") {
-    const disc = m1 * m1 - 4 * 1 * m2;
+  if (type === "algebra-linear-sim") {
+    // Line 1: y = linSlope * x + linIntercept ; Line 2: y = -x + 4
+    const denom = linSlope + 1;
+    const hasUnique = Math.abs(denom) > 0.01;
+    const ix = hasUnique ? (4 - linIntercept) / denom : 0;
+    const iy = hasUnique ? -ix + 4 : 0;
+    const toSvgX = (x: number) => 180 + x * 24;
+    const toSvgY = (y: number) => 95 - y * 14;
+    const pulseR = 6 + Math.sin(phase * 3.5) * 2.5;
     return (
       <div className="space-y-3">
+        <svg viewBox="0 0 360 190" className="w-full h-44 rounded-2xl bg-[#F8FAFC] border border-[var(--border-subtle)]">
+          <line x1="30" y1="95" x2="330" y2="95" stroke="#CBD5E1" strokeWidth="1.5" />
+          <line x1="180" y1="15" x2="180" y2="175" stroke="#CBD5E1" strokeWidth="1.5" />
+          <line
+            x1={toSvgX(-5)}
+            y1={toSvgY(linSlope * -5 + linIntercept)}
+            x2={toSvgX(5)}
+            y2={toSvgY(linSlope * 5 + linIntercept)}
+            stroke="#2563EB"
+            strokeWidth="3"
+          />
+          <line x1={toSvgX(-5)} y1={toSvgY(9)} x2={toSvgX(5)} y2={toSvgY(-1)} stroke="#059669" strokeWidth="3" />
+          {hasUnique && (
+            <>
+              <circle cx={toSvgX(ix)} cy={toSvgY(iy)} r={pulseR + 4} fill="#F59E0B" opacity="0.3" />
+              <circle cx={toSvgX(ix)} cy={toSvgY(iy)} r="5.5" fill="#D97706" stroke="#FFFFFF" strokeWidth="2" />
+            </>
+          )}
+        </svg>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-3 text-xs font-semibold text-[var(--text-secondary)]">
+            Slope m₁: <strong className="text-[var(--text-primary)]">{linSlope}</strong>
+            <input type="range" min={-2} max={3} step={0.5} value={linSlope} onChange={(e) => setLinSlope(Number(e.target.value))} className="mt-2 w-full accent-[var(--accent-primary)]" />
+          </label>
+          <label className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-3 text-xs font-semibold text-[var(--text-secondary)]">
+            Intercept c₁: <strong className="text-[var(--text-primary)]">{linIntercept}</strong>
+            <input type="range" min={-3} max={4} step={1} value={linIntercept} onChange={(e) => setLinIntercept(Number(e.target.value))} className="mt-2 w-full accent-[var(--accent-primary)]" />
+          </label>
+        </div>
+        <div className="rounded-2xl bg-[var(--accent-soft)] px-4 py-3 text-xs sm:text-sm font-bold text-[var(--accent-soft-text)]">
+          Line 1: y = {linSlope}x + ({linIntercept}) &amp; Line 2: y = -x + 4 →{" "}
+          {hasUnique ? `Intersection: (${ix.toFixed(2)}, ${iy.toFixed(2)})` : "Parallel lines (No unique solution)"}
+        </div>
+      </div>
+    );
+  }
+
+  if (type === "algebra-quadratic-sim") {
+    const safeA = quadA === 0 ? 1 : quadA;
+    const disc = quadB * quadB - 4 * safeA * quadC;
+    const pts: string[] = [];
+    for (let x = -5; x <= 5; x += 0.25) {
+      const y = safeA * x * x + quadB * x + quadC;
+      const sx = 180 + x * 24;
+      const sy = Math.max(12, Math.min(178, 115 - y * 9));
+      pts.push(`${sx.toFixed(1)},${sy.toFixed(1)}`);
+    }
+    const tracerXVal = -4 + ((phase * 1.4) % 8);
+    const tracerYVal = safeA * tracerXVal * tracerXVal + quadB * tracerXVal + quadC;
+    const tracerSx = 180 + tracerXVal * 24;
+    const tracerSy = Math.max(12, Math.min(178, 115 - tracerYVal * 9));
+    return (
+      <div className="space-y-3">
+        <svg viewBox="0 0 360 190" className="w-full h-44 rounded-2xl bg-[#EFF6FF] border border-[var(--border-subtle)]">
+          <line x1="30" y1="115" x2="330" y2="115" stroke="#94A3B8" strokeWidth="1.5" />
+          <line x1="180" y1="12" x2="180" y2="178" stroke="#94A3B8" strokeWidth="1.5" />
+          <polyline points={pts.join(" ")} fill="none" stroke="#2563EB" strokeWidth="3" strokeLinecap="round" />
+          <circle cx={tracerSx} cy={tracerSy} r="6" fill="#EA580C" stroke="#FFFFFF" strokeWidth="2" />
+        </svg>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <label className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-3 text-xs font-semibold text-[var(--text-secondary)]">
+            a: <strong className="text-[var(--text-primary)]">{safeA}</strong>
+            <input type="range" min={-2} max={2} step={1} value={safeA} onChange={(e) => setQuadA(Number(e.target.value) || 1)} className="mt-2 w-full accent-[var(--accent-primary)]" />
+          </label>
+          <label className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-3 text-xs font-semibold text-[var(--text-secondary)]">
+            b: <strong className="text-[var(--text-primary)]">{quadB}</strong>
+            <input type="range" min={-6} max={6} step={1} value={quadB} onChange={(e) => setQuadB(Number(e.target.value))} className="mt-2 w-full accent-[var(--accent-primary)]" />
+          </label>
+          <label className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-3 text-xs font-semibold text-[var(--text-secondary)]">
+            c: <strong className="text-[var(--text-primary)]">{quadC}</strong>
+            <input type="range" min={-4} max={4} step={1} value={quadC} onChange={(e) => setQuadC(Number(e.target.value))} className="mt-2 w-full accent-[var(--accent-primary)]" />
+          </label>
+        </div>
+        <div className="rounded-2xl bg-[var(--accent-soft)] px-4 py-3 text-xs sm:text-sm font-bold text-[var(--accent-soft-text)]">
+          y = {safeA}x² + ({quadB})x + ({quadC}) → Δ = {disc} ({disc > 0 ? "2 Real Roots" : disc === 0 ? "1 Equal Root" : "No Real Roots"})
+        </div>
+      </div>
+    );
+  }
+
+  if (type === "algebra-ap-sim") {
+    const terms = [0, 1, 2, 3, 4].map((i) => apFirst + i * apDiff);
+    const activeHop = Math.floor(phase * 1.1) % 4;
+    const startX = 48 + activeHop * 66;
+    return (
+      <div className="space-y-3">
+        <svg viewBox="0 0 360 150" className="w-full h-36 rounded-2xl bg-[#F0FDF4] border border-[var(--border-subtle)]">
+          <line x1="25" y1="100" x2="335" y2="100" stroke="#374151" strokeWidth="2.5" />
+          {terms.map((val, i) => {
+            const cx = 48 + i * 66;
+            return (
+              <g key={i}>
+                <circle cx={cx} cy="100" r={i === activeHop + 1 ? 7 : 5} fill={i <= activeHop + 1 ? "#059669" : "#94A3B8"} />
+                <text x={cx} y="125" textAnchor="middle" fontSize="11" fontWeight="700" fill="#065F46">
+                  {val}
+                </text>
+              </g>
+            );
+          })}
+          <path d={`M ${startX} 95 Q ${startX + 33} 42 ${startX + 66} 95`} fill="none" stroke="#EA580C" strokeWidth="3" />
+          <text x={startX + 33} y="56" textAnchor="middle" fontSize="11" fontWeight="700" fill="#C2410C">
+            +{apDiff}
+          </text>
+        </svg>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-3 text-xs font-semibold text-[var(--text-secondary)]">
+            First Term (a): <strong className="text-[var(--text-primary)]">{apFirst}</strong>
+            <input type="range" min={-5} max={10} value={apFirst} onChange={(e) => setApFirst(Number(e.target.value))} className="mt-2 w-full accent-[var(--accent-primary)]" />
+          </label>
+          <label className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-3 text-xs font-semibold text-[var(--text-secondary)]">
+            Common Difference (d): <strong className="text-[var(--text-primary)]">{apDiff}</strong>
+            <input type="range" min={1} max={8} value={apDiff} onChange={(e) => setApDiff(Number(e.target.value))} className="mt-2 w-full accent-[var(--accent-primary)]" />
+          </label>
+        </div>
+        <div className="rounded-2xl bg-[var(--accent-soft)] px-4 py-3 text-xs sm:text-sm font-bold text-[var(--accent-soft-text)]">
+          AP Sequence: {terms.join(", ")} • t₁₀ = {apFirst + 9 * apDiff}
+        </div>
+      </div>
+    );
+  }
+
+  if (type === "algebra-probability-sim") {
+    const autoAngle = isPlaying ? (phase * 140) % 360 : 0;
+    const displayAngle = (manualSpinAngle + autoAngle) % 360;
+    const hits = probRolls.filter((r) => r === probTarget).length;
+    const spinOnce = () => {
+      const outcome = Math.floor(Math.random() * 6) + 1;
+      setManualSpinAngle((prev) => prev + 360 + outcome * 60);
+      setProbRolls((prev) => [...prev.slice(-19), outcome]);
+    };
+    return (
+      <div className="space-y-3">
+        <div className="flex flex-col sm:flex-row items-center gap-4 rounded-2xl bg-[#FEFCE8] border border-[var(--border-subtle)] p-4">
+          <svg viewBox="0 0 140 140" className="w-28 h-28 shrink-0">
+            <circle cx="70" cy="70" r="58" fill="#FFFFFF" stroke="#374151" strokeWidth="2.5" />
+            {[0, 60, 120, 180, 240, 300].map((ang, i) => (
+              <g key={ang} transform={`translate(70,70) rotate(${ang})`}>
+                <line x1="0" y1="0" x2="0" y2="-58" stroke="#CBD5E1" strokeWidth="1.5" />
+                <text x="16" y="-32" fontSize="11" fontWeight="700" fill={i + 1 === probTarget ? "#DC2626" : "#1E293B"}>
+                  {i + 1}
+                </text>
+              </g>
+            ))}
+            <g transform={`translate(70,70) rotate(${displayAngle})`}>
+              <line x1="0" y1="8" x2="0" y2="-45" stroke="#DC2626" strokeWidth="3.5" strokeLinecap="round" />
+              <polygon points="0,-52 -5,-40 5,-40" fill="#DC2626" />
+            </g>
+            <circle cx="70" cy="70" r="5" fill="#111827" />
+          </svg>
+          <div className="flex-1 space-y-2 w-full">
+            <label className="block text-xs font-semibold text-[#374151]">
+              Target Number: <strong className="text-[#111827]">{probTarget}</strong> (Theoretical P = 1/6 ≈ 16.7%)
+              <input type="range" min={1} max={6} value={probTarget} onChange={(e) => setProbTarget(Number(e.target.value))} className="mt-1.5 w-full accent-[#D97706]" />
+            </label>
+            <button
+              type="button"
+              onClick={spinOnce}
+              className="rounded-full bg-[#111827] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#374151] transition-colors"
+            >
+              Spin &amp; Record Trial
+            </button>
+          </div>
+        </div>
+        <div className="rounded-2xl bg-[var(--accent-soft)] px-4 py-3 text-xs sm:text-sm font-bold text-[var(--accent-soft-text)]">
+          Experimental P({probTarget}) = {hits}/{probRolls.length} ({Math.round((hits / probRolls.length) * 100)}%) • Last 6: {probRolls.slice(-6).join(", ")}
+        </div>
+      </div>
+    );
+  }
+
+  if (type === "math-formula-explorer") {
+    const disc = m1 * m1 - 4 * 1 * m2;
+    const pts: string[] = [];
+    for (let x = -6; x <= 6; x += 0.3) {
+      const y = x * x + (m1 - 10) * x + (m2 - 20);
+      const sx = 180 + x * 22;
+      const sy = Math.max(12, Math.min(138, 95 - y * 3));
+      pts.push(`${sx.toFixed(1)},${sy.toFixed(1)}`);
+    }
+    const tx = -4 + ((phase * 1.3) % 8);
+    const ty = tx * tx + (m1 - 10) * tx + (m2 - 20);
+    return (
+      <div className="space-y-3">
+        <svg viewBox="0 0 360 150" className="w-full h-36 rounded-2xl bg-[#F3F5F8] border border-[var(--border-subtle)]">
+          <line x1="30" y1="95" x2="330" y2="95" stroke="#CBD5E1" strokeWidth="1.5" />
+          <line x1="180" y1="10" x2="180" y2="140" stroke="#CBD5E1" strokeWidth="1.5" />
+          <polyline points={pts.join(" ")} fill="none" stroke="#355C7D" strokeWidth="3" />
+          <circle cx={180 + tx * 22} cy={Math.max(12, Math.min(138, 95 - ty * 3))} r="5.5" fill="#EA580C" stroke="#FFFFFF" strokeWidth="2" />
+        </svg>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <label className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-3 text-xs font-semibold text-[var(--text-secondary)]">
             Coefficient b: <strong className="text-[var(--text-primary)]">{m1}</strong>
@@ -507,9 +852,28 @@ function InteractiveSimulation({ type }: { type: SimulationType }) {
   }
 
   if (type === "gravity-calculator") {
-    const force = ((6.67e-11 * m1 * m2) / (dist * dist)).toExponential(3);
+    const forceNum = (6.67e-11 * m1 * m2) / (dist * dist);
+    const force = forceNum.toExponential(3);
+    const r1 = 12 + Math.round(m1 / 14);
+    const r2 = 12 + Math.round(m2 / 14);
+    const gap = 40 + dist * 16;
+    const x1 = 180 - gap / 2;
+    const x2 = 180 + gap / 2;
+    const pulseShift = (phase * (18 / Math.max(1, dist))) % (gap / 2);
     return (
       <div className="space-y-4">
+        <svg viewBox="0 0 360 130" className="w-full h-32 rounded-2xl bg-[#EFF6FF] border border-[#BFDBFE]">
+          <line x1={x1} y1="65" x2={x2} y2="65" stroke="#93C5FD" strokeWidth="2" strokeDasharray="4 4" />
+          <circle cx={x1 + pulseShift} cy="65" r="4" fill="#DC2626" />
+          <circle cx={x2 - pulseShift} cy="65" r="4" fill="#DC2626" />
+          <circle cx={x1} cy="65" r={r1} fill="#2563EB" />
+          <text x={x1} y="69" textAnchor="middle" fontSize="10" fontWeight="700" fill="#FFFFFF">m₁</text>
+          <circle cx={x2} cy="65" r={r2} fill="#059669" />
+          <text x={x2} y="69" textAnchor="middle" fontSize="10" fontWeight="700" fill="#FFFFFF">m₂</text>
+          <text x="180" y="115" textAnchor="middle" fontSize="10" fontWeight="700" fill="#1E3A8A">
+            d = {dist} m • Live Force F = {force} N
+          </text>
+        </svg>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <label className="rounded-2xl bg-[#F8F5F0] p-3 text-xs font-semibold text-[#374151]">
             Mass 1: <strong className="text-[#111827]">{m1} kg</strong>
@@ -616,15 +980,30 @@ function InteractiveSimulation({ type }: { type: SimulationType }) {
   }
 
   if (type === "heat-phase-slider") {
-    const phase = temp === 0 ? "Melting (Ice + Water)" : temp < 4 ? "Contracting Water (Anomalous!)" : temp === 4 ? "Maximum Density (4°C Peak)" : temp < 100 ? "Expanding Liquid Water" : "Boiling (Water + Steam)";
+    const phaseLabel = temp === 0 ? "Melting (Ice + Water)" : temp < 4 ? "Contracting Water (Anomalous!)" : temp === 4 ? "Maximum Density (4°C Peak)" : temp < 100 ? "Expanding Liquid Water" : "Boiling (Water + Steam)";
+    const speedMult = temp === 0 ? 1.5 : temp < 100 ? 2.5 + temp * 0.04 : 8.5;
+    const amp = temp === 0 ? 2 : temp < 100 ? 5 + temp * 0.08 : 16;
+    const particleColor = temp === 0 ? "#2563EB" : temp < 100 ? "#EA580C" : "#DC2626";
     return (
       <div className="space-y-3">
+        <svg viewBox="0 0 360 120" className="w-full h-28 rounded-2xl bg-[#FFF7ED] border border-[#FDBA74]">
+          {Array.from({ length: 12 }).map((_, idx) => {
+            const col = idx % 4;
+            const row = Math.floor(idx / 4);
+            const bx = 75 + col * 70 + Math.sin(phase * speedMult + idx * 1.7) * amp;
+            const by = 28 + row * 32 + Math.cos(phase * speedMult * 1.1 + idx * 2.1) * amp;
+            return <circle key={idx} cx={bx} cy={by} r="6.5" fill={particleColor} opacity="0.88" />;
+          })}
+          <text x="180" y="112" textAnchor="middle" fontSize="10" fontWeight="700" fill="#9A3412">
+            Molecular Kinetic Energy @ {temp}°C ({temp === 0 ? "Solid Lattice" : temp < 100 ? "Liquid Flow" : "Gas Vapor"})
+          </text>
+        </svg>
         <label className="block rounded-2xl bg-[#F8F5F0] p-3.5 text-xs font-semibold text-[#374151]">
           Water Temperature: <strong className="text-[#111827]">{temp}°C</strong>
           <input type="range" min={0} max={100} value={temp} onChange={(e) => setTemp(Number(e.target.value))} className="mt-2 w-full accent-[#F09D75]" />
         </label>
         <div className="rounded-2xl bg-[#FBE4D8] px-4 py-3 text-sm font-bold text-[#9A3412]">
-          State: {phase}
+          State: {phaseLabel}
         </div>
       </div>
     );
@@ -966,6 +1345,22 @@ const DIAGRAM_LABELS: Record<DiagramType, DiagramLabel[]> = {
     { label: "Preparedness & Mitigation", definition: "Mock drills, early warnings, and planning before a disaster strikes." },
     { label: "Response & Recovery", definition: "Immediate rescue (112/108), first aid, and long-term rehabilitation." },
   ],
+  "algebra-linear-graph": [
+    { label: "Intersecting Lines", definition: "Each linear equation plots a straight line; their intersection point (x, y) is the unique solution." },
+    { label: "Cramer's Rule", definition: "Uses determinants D, Dx, Dy to compute x = Dx/D and y = Dy/D cleanly." },
+  ],
+  "algebra-quadratic-parabola": [
+    { label: "Parabola Curve", definition: "The graph of y = ax² + bx + c is a U-shaped curve opening upward (a > 0) or downward (a < 0)." },
+    { label: "Roots & Discriminant", definition: "Where the curve crosses the x-axis gives the real roots; Δ = b² − 4ac decides how many roots exist." },
+  ],
+  "algebra-ap-jumps": [
+    { label: "Common Difference (d)", definition: "Every consecutive step jumps by the exact same constant d." },
+    { label: "nth Term (tn)", definition: "tn = a + (n − 1)d lets you jump directly to any term in the progression." },
+  ],
+  "algebra-probability-spinner": [
+    { label: "Sample Space (S)", definition: "All equally likely outcomes of the spinner or die (e.g., {1, 2, 3, 4, 5, 6})." },
+    { label: "Probability P(E)", definition: "P(E) = n(E) / n(S), always between 0 and 1." },
+  ],
 };
 
 export function InteractiveModel({
@@ -977,23 +1372,48 @@ export function InteractiveModel({
 }: InteractiveModelProps) {
   const labels = DIAGRAM_LABELS[diagramType] ?? [];
   const [selectedLabelIdx, setSelectedLabelIdx] = useState<number>(0);
+  const [isPlaying, setIsPlaying] = useState<boolean>(true);
+  const [resetKey, setResetKey] = useState<number>(0);
   const activeLabel = labels[selectedLabelIdx] ?? null;
+
+  const handleReset = () => {
+    setResetKey((k) => k + 1);
+    setSelectedLabelIdx(0);
+    setIsPlaying(true);
+  };
 
   return (
     <div className="space-y-5">
       {/* Animated Textbook Diagram */}
       <div className="rounded-3xl bg-white border border-[#F0E8E0] p-5 shadow-[0_4px_20px_rgba(0,0,0,0.03)] space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="text-sm font-bold text-[#111827] flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-[#FF8C69]" />
             {diagramTitle}
           </h4>
-          <span className="rounded-full bg-[#FFF2EC] px-2.5 py-0.5 text-[11px] font-bold text-[#D95D39]">
-            Textbook Figure
-          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsPlaying((p) => !p)}
+              aria-label={isPlaying ? "Pause animation" : "Play animation"}
+              className="inline-flex items-center gap-1 rounded-full bg-[#111827] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#374151] transition-colors"
+            >
+              {isPlaying ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+              <span>{isPlaying ? "Pause" : "Play"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleReset}
+              aria-label="Reset model"
+              className="inline-flex items-center gap-1 rounded-full border border-[#E5E7EB] bg-white px-3 py-1 text-[11px] font-bold text-[#374151] hover:bg-[#F3ECE6] transition-colors"
+            >
+              <RotateCcw className="h-3 w-3" />
+              <span>Reset</span>
+            </button>
+          </div>
         </div>
 
-        <TextbookDiagramSVG type={diagramType} />
+        <TextbookDiagramSVG key={`diag-${resetKey}`} type={diagramType} isPlaying={isPlaying} />
 
         {labels.length > 0 && (
           <div className="rounded-2xl bg-[#FFF8F2] border border-[#F0E8E0] p-3.5 space-y-2.5">
@@ -1036,17 +1456,32 @@ export function InteractiveModel({
         id="interactive-simulation-box"
         className="rounded-3xl bg-white border border-[#F0E8E0] p-5 shadow-[0_4px_20px_rgba(0,0,0,0.03)] space-y-4"
       >
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="text-sm font-bold text-[#111827] flex items-center gap-2">
             <Sliders className="h-4 w-4 text-[#2E8B57]" />
             {simulationTitle}
           </h4>
-          <span className="rounded-full bg-[#E8F8EE] px-2.5 py-0.5 text-[11px] font-bold text-[#237A4B]">
-            Interactive Model
-          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsPlaying((p) => !p)}
+              className="inline-flex items-center gap-1 rounded-full bg-[#E8F8EE] px-2.5 py-1 text-[11px] font-bold text-[#237A4B] hover:bg-[#D1FAE5] transition-colors"
+            >
+              {isPlaying ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+              <span>{isPlaying ? "Live" : "Paused"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleReset}
+              className="inline-flex items-center gap-1 rounded-full border border-[#E5E7EB] bg-white px-2.5 py-1 text-[11px] font-bold text-[#374151] hover:bg-[#F3ECE6] transition-colors"
+            >
+              <RotateCcw className="h-3 w-3" />
+              <span>Reset</span>
+            </button>
+          </div>
         </div>
 
-        <InteractiveSimulation type={simulationType} />
+        <InteractiveSimulation key={resetKey} type={simulationType} isPlaying={isPlaying} />
       </div>
     </div>
   );

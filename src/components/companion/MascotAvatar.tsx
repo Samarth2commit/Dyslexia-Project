@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import type { MascotMood } from "@/types/companion";
 
 interface MascotAvatarProps {
@@ -14,11 +14,33 @@ export function MascotAvatar({
   size = 56,
   className = "",
 }: MascotAvatarProps) {
+  const [isLowWellbeing, setIsLowWellbeing] = useState(false);
+
+  useEffect(() => {
+    const syncWellbeing = () => {
+      try {
+        const wb = window.localStorage.getItem("ssc_wellbeing_mood");
+        setIsLowWellbeing(wb === "rough" || wb === "low");
+      } catch {
+        setIsLowWellbeing(false);
+      }
+    };
+    syncWellbeing();
+    window.addEventListener("ssc-wellbeing-mood-change", syncWellbeing);
+    window.addEventListener("storage", syncWellbeing);
+    return () => {
+      window.removeEventListener("ssc-wellbeing-mood-change", syncWellbeing);
+      window.removeEventListener("storage", syncWellbeing);
+    };
+  }, []);
+
   const wrapperAnimation =
     mood === "celebrating"
       ? "animate-sparky-jump"
       : mood === "listening" || mood === "thinking"
       ? "animate-sparky-tilt"
+      : isLowWellbeing
+      ? "animate-sparky-calm-sway"
       : "animate-sparky-float";
 
   return (

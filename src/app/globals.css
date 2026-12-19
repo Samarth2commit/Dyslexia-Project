@@ -645,7 +645,13 @@ textarea {
   96% { transform: scaleY(0.1); }
 }
 
+@keyframes sparky-calm-sway {
+  0%, 100% { transform: translateY(0px) rotate(-1.5deg); }
+  50% { transform: translateY(-2px) rotate(1.5deg); }
+}
+
 .animate-sparky-float { animation: sparky-float 3s ease-in-out infinite; }
+.animate-sparky-calm-sway { animation: sparky-calm-sway 5.5s ease-in-out infinite; }
 .animate-sparky-tilt { animation: sparky-tilt 2.2s ease-in-out infinite; }
 .animate-sparky-jump { animation: sparky-jump 0.9s ease-in-out infinite; }
 .animate-sparky-talk { animation: sparky-talk 0.35s ease-in-out infinite; transform-origin: center; }

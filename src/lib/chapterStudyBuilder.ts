@@ -1,4 +1,36 @@
-import { SCIENCE1_CHAPTERS, type ScienceChapter } from "@/data/science1-data";
+import {
+  SCIENCE1_CHAPTERS,
+  type DiagramType,
+  type ScienceChapter,
+  type SimulationType,
+} from "@/data/science1-data";
+
+function resolveChapterModelTypes(
+  subjectId: string,
+  chapterId: string,
+  cleanTitle: string
+): { diagramType: DiagramType; simulationType: SimulationType } {
+  const lower = `${chapterId} ${cleanTitle}`.toLowerCase();
+  if (subjectId === "algebra") {
+    if (lower.includes("alg-1") || lower.includes("linear")) {
+      return { diagramType: "algebra-linear-graph", simulationType: "algebra-linear-sim" };
+    }
+    if (lower.includes("alg-2") || lower.includes("quadratic")) {
+      return { diagramType: "algebra-quadratic-parabola", simulationType: "algebra-quadratic-sim" };
+    }
+    if (lower.includes("alg-3") || lower.includes("arithmetic") || lower.includes("progression")) {
+      return { diagramType: "algebra-ap-jumps", simulationType: "algebra-ap-sim" };
+    }
+    if (lower.includes("alg-4") || lower.includes("alg-5") || lower.includes("probab")) {
+      return { diagramType: "algebra-probability-spinner", simulationType: "algebra-probability-sim" };
+    }
+    return { diagramType: "math-step-flow", simulationType: "math-formula-explorer" };
+  }
+  if (subjectId === "geometry") {
+    return { diagramType: "math-step-flow", simulationType: "math-formula-explorer" };
+  }
+  return { diagramType: "heat-phase-graph", simulationType: "gravity-calculator" };
+}
 import { SCIENCE2_CHAPTERS } from "@/data/science2-data";
 import { getSubjectChapters, SSC_SUBJECTS } from "@/data/ssc-syllabus";
 
@@ -295,10 +327,9 @@ export function buildChapterForStaticSubject(
               : "Just like following a 3-step recipe card without skipping any ingredient.",
           },
         ],
-        diagramType: subjectId === "algebra" || subjectId === "geometry" ? "math-step-flow" : "heat-phase-graph",
+        ...resolveChapterModelTypes(subjectId, chapter.id, cleanTitle),
         diagramTitle: `${cleanTitle} — Visual Concept Map`,
         diagramCaption: `Visual step flow for ${cleanTitle} in ${subject.name}.`,
-        simulationType: subjectId === "algebra" || subjectId === "geometry" ? "math-formula-explorer" : "gravity-calculator",
         simulationTitle: `${cleanTitle} Interactive Explorer`,
         solvedExamples: [
           {
@@ -345,10 +376,9 @@ export function buildChapterForStaticSubject(
             analogy: "Labeling your destination before starting the drive.",
           },
         ],
-        diagramType: subjectId === "algebra" || subjectId === "geometry" ? "math-step-flow" : "heat-phase-graph",
+        ...resolveChapterModelTypes(subjectId, chapter.id, cleanTitle),
         diagramTitle: `${cleanTitle} — Exam Pattern`,
         diagramCaption: `How marks are awarded in ${cleanTitle}.`,
-        simulationType: subjectId === "algebra" || subjectId === "geometry" ? "math-formula-explorer" : "gravity-calculator",
         simulationTitle: `${cleanTitle} Practice Check`,
         solvedExamples: [],
         youtubeVideos: [],
