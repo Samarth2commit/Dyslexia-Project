@@ -10,7 +10,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { sidebarExpanded } = useThemeAndAccessibility();
 
   return (
-    <div className="min-h-screen flex bg-[var(--background)] text-[var(--foreground)]">
+    <div className="min-h-[100dvh] flex bg-[var(--background)] text-[var(--foreground)]">
       <Sidebar />
       <div
         className={`flex-1 flex flex-col min-w-0 w-full transition-all duration-200 pb-10 ${

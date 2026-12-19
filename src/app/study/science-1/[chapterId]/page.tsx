@@ -354,7 +354,7 @@ function ChapterWorkspaceContent({
           )}
 
           {/* Workspace Section Tabs */}
-          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
+          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto whitespace-nowrap snap-x pb-1">
             {[
               { id: "notes", label: "Adaptive Notes", icon: BookOpen },
               { id: "model", label: "Diagram & Model", icon: Sliders },
@@ -380,7 +380,7 @@ function ChapterWorkspaceContent({
                       setQuizInProgress(false);
                     }
                   }}
-                  className={`shrink-0 inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs sm:text-sm font-bold transition-all ${
+                  className={`shrink-0 snap-start inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs sm:text-sm font-bold transition-all active:scale-[0.98] ${
                     active
                       ? "bg-[#111827] text-white shadow-xs"
                       : "bg-white text-[#374151] border border-[#ECE4DA] hover:bg-[#FFF2EC]"

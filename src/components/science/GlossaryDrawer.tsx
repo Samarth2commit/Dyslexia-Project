@@ -26,11 +26,16 @@ export function GlossaryDrawer({
 
   useEffect(() => {
     if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKey);
+    };
   }, [open, onClose]);
 
   const entries = useMemo<GlossaryEntry[]>(() => {
@@ -98,7 +103,7 @@ export function GlossaryDrawer({
       aria-label={`Chapter ${chapter.number} Glossary`}
     >
       <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
-      <aside className="relative z-10 w-full max-w-lg bg-[#FFF8F2] h-full shadow-2xl border-l border-[#E5E7EB] flex flex-col">
+      <aside className="relative z-10 w-full max-w-lg bg-[#FFF8F2] h-[100dvh] overscroll-y-contain pb-[env(safe-area-inset-bottom)] shadow-2xl border-l border-[#E5E7EB] flex flex-col">
         {/* Header */}
         <div className="p-6 bg-white border-b border-[#E5E7EB] flex items-start justify-between gap-4">
           <div>

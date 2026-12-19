@@ -15,7 +15,7 @@ export default function GlobalError({
 
   return (
     <html lang="en">
-      <body className="min-h-screen bg-[#EFE4D4] text-[#231F1B] flex items-center justify-center px-4 py-12 font-sans">
+      <body className="min-h-[100dvh] bg-[#EFE4D4] text-[#231F1B] flex items-center justify-center px-4 py-12 font-sans">
         <div className="w-full max-w-lg rounded-[28px] bg-[#F8F1E5] border border-[#DCC9B0] p-8 sm:p-10 text-center space-y-5 shadow-sm">
           <h1 className="text-2xl font-extrabold text-[#231F1B]">
             Something went wrong

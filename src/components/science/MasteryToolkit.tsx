@@ -45,7 +45,11 @@ export function MasteryToolkit({
   const [speed, setSpeed] = useState<0.75 | 1>(0.75);
 
   useEffect(() => {
+    if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     return () => {
+      document.body.style.overflow = prevOverflow;
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
       }
@@ -84,7 +88,7 @@ export function MasteryToolkit({
         className="fixed inset-0 bg-[#111827]/30 backdrop-blur-[2px]"
       />
 
-      <div className="relative z-10 flex h-full w-full max-w-2xl flex-col bg-[#FFF8F2] shadow-[-12px_0_40px_rgba(0,0,0,0.1)]">
+      <div className="relative z-10 flex h-[100dvh] w-full max-w-2xl flex-col bg-[#FFF8F2] overscroll-y-contain pb-[env(safe-area-inset-bottom)] shadow-[-12px_0_40px_rgba(0,0,0,0.1)]">
         {/* Header */}
         <div className="bg-white border-b border-[#F0E8E0] px-6 py-5 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
