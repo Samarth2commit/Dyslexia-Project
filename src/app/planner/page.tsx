@@ -26,6 +26,7 @@ export default function PlannerPage() {
   const [setupOpen, setSetupOpen] = useState(false);
   const [muted, setMuted] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
 
   useEffect(() => {
     window.queueMicrotask(() => {
@@ -92,9 +93,12 @@ export default function PlannerPage() {
   if (durations("Sports & Social") + durations("Break") < 60) warnings.push("There is little sport or break time. A short movement or rest block can help.");
 
   const saveConfig = (next: PlannerConfig) => {
+    setSyncError(null);
     setConfig(next);
     setBlocks(generateBalancedSchedule(next));
-    generateSmartPlanner({ daily_hours: 2.5 }).catch(() => {});
+    generateSmartPlanner({ daily_hours: 2.5 }).catch(() => {
+      setSyncError("Couldn't sync schedule to server — saved locally.");
+    });
   };
 
   const handleBlocksChange = (nextBlocks: ScheduleBlock[]) => {
@@ -103,7 +107,9 @@ export default function PlannerPage() {
       if (b.id.startsWith("task-")) {
         const prev = blocks.find((p) => p.id === b.id);
         if (prev && prev.done !== b.done) {
-          updateBackendPlannerTask(b.id, { completed: b.done }).catch(() => {});
+          updateBackendPlannerTask(b.id, { completed: b.done }).catch(() => {
+            setSyncError("Couldn't sync task completion — saved locally.");
+          });
         }
       }
     }
@@ -134,6 +140,14 @@ export default function PlannerPage() {
       </header>
 
       {warnings.map((warning) => <div key={warning} className="mt-5 rounded-2xl border border-[#F2D39A] bg-[#FFF6D8] px-4 py-3 text-sm font-medium text-[#7C5910]">⚠ {warning}</div>)}
+      {syncError && (
+        <div className="mt-4 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-2.5 flex items-center justify-between text-xs text-[#991B1B]">
+          <span>{syncError}</span>
+          <button type="button" onClick={() => setSyncError(null)} className="font-bold underline">
+            Dismiss
+          </button>
+        </div>
+      )}
 
       <section className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[

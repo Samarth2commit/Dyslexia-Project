@@ -79,6 +79,16 @@ export function StudyCompanionDrawer({
   onClearChat,
 }: StudyCompanionDrawerProps) {
   const [input, setInput] = useState("");
+  const [slowWaitHint, setSlowWaitHint] = useState(false);
+
+  useEffect(() => {
+    if (!isLoading) {
+      const t = window.setTimeout(() => setSlowWaitHint(false), 0);
+      return () => window.clearTimeout(t);
+    }
+    const timer = window.setTimeout(() => setSlowWaitHint(true), 4000);
+    return () => window.clearTimeout(timer);
+  }, [isLoading]);
   const [isExpanded, setIsExpanded] = useState(false);
   const [activeTrickyWord, setActiveTrickyWord] = useState<TrickyWord | null>(
     null
@@ -468,9 +478,16 @@ export function StudyCompanionDrawer({
           {isLoading && (
             <div className="rounded-3xl bg-white border border-[#F0E8E0] p-4 flex items-center gap-3">
               <MascotAvatar mood="thinking" size={36} />
-              <p className="text-xs font-bold text-[#6B7280]">
-                Sparky is reading your Balbharati textbook...
-              </p>
+              <div className="space-y-0.5">
+                <p className="text-xs font-bold text-[#6B7280]">
+                  Sparky is reading your Balbharati textbook...
+                </p>
+                {slowWaitHint && (
+                  <p className="text-[11px] text-[#9E3B1B] font-semibold">
+                    Waking up AI server (may take up to 40s on first load)...
+                  </p>
+                )}
+              </div>
             </div>
           )}
 

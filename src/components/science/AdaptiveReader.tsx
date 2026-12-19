@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { BookMarked, Eye, FlaskConical, HelpCircle, Lightbulb, Sparkles, Type, Volume2, VolumeX } from "lucide-react";
+import { BookMarked, Eye, FlaskConical, HelpCircle, Lightbulb, Loader2, Sparkles, Type, Volume2, VolumeX } from "lucide-react";
 import { AdaptiveBlock, TextbookCallout, TRICKY_WORDS, TrickyWord } from "@/data/science1-data";
 import { generateBackendTts } from "@/lib/platform-api";
 import { BACKEND_URL } from "@/lib/textbook-api";
@@ -70,6 +70,7 @@ export function AdaptiveReader({
   const [activeBlockId, setActiveBlockId] = useState<string | null>(null);
   const [isReadingAll, setIsReadingAll] = useState(false);
   const [readingBlockId, setReadingBlockId] = useState<string | null>(null);
+  const [isLoadingAudio, setIsLoadingAudio] = useState<boolean>(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const stopAnyAudio = () => {
@@ -84,8 +85,10 @@ export function AdaptiveReader({
   };
 
   const playWithTtsOrFallback = (text: string, onEnd: () => void) => {
+    setIsLoadingAudio(true);
     generateBackendTts({ text, rate: "-10%" })
       .then((res) => {
+        setIsLoadingAudio(false);
         const audioSrc = res.audio_url.startsWith("http")
           ? res.audio_url
           : `${BACKEND_URL}${res.audio_url}`;
@@ -98,6 +101,7 @@ export function AdaptiveReader({
         });
       })
       .catch(() => {
+        setIsLoadingAudio(false);
         if (typeof window === "undefined" || !("speechSynthesis" in window)) {
           onEnd();
           return;
@@ -253,14 +257,20 @@ export function AdaptiveReader({
 
           <button
             type="button"
+            disabled={isLoadingAudio}
             onClick={handleReadAloud}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors disabled:opacity-60 ${
               isReadingAll
                 ? "bg-[#14281D] text-white"
                 : "bg-[#E6F8F5] text-[#1F6F65] hover:bg-[#D1F2EC]"
             }`}
           >
-            {isReadingAll ? (
+            {isLoadingAudio && isReadingAll ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span>Preparing voice...</span>
+              </>
+            ) : isReadingAll ? (
               <>
                 <VolumeX className="h-3.5 w-3.5" />
                 <span>Stop Audio</span>
@@ -305,6 +315,7 @@ export function AdaptiveReader({
                 )}
                 <button
                   type="button"
+                  disabled={isLoadingAudio}
                   onClick={() => handleReadBlock(block)}
                   aria-label={
                     isBlockReading

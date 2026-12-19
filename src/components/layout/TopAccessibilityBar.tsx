@@ -24,7 +24,7 @@ export function TopAccessibilityBar() {
             type="button"
             onClick={() => setMobileNavOpen(true)}
             aria-label="Open navigation menu"
-            className="md:hidden inline-flex items-center justify-center h-9 w-9 rounded-xl bg-[var(--surface-card)] border border-[var(--surface-border)] text-[var(--foreground)]"
+            className="md:hidden inline-flex items-center justify-center min-h-[44px] min-w-[44px] h-11 w-11 rounded-xl bg-[var(--surface-card)] border border-[var(--surface-border)] text-[var(--foreground)]"
           >
             <Menu className="h-4 w-4" />
           </button>
@@ -40,10 +40,10 @@ export function TopAccessibilityBar() {
             type="button"
             onClick={toggleDyslexicMode}
             aria-pressed={dyslexicMode}
-            className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-extrabold border transition-all ${
+            className={`inline-flex items-center gap-2 px-3.5 py-1.5 max-md:min-h-[44px] rounded-full text-xs font-extrabold border transition-all ${
               dyslexicMode
-                ? "bg-[#FF8C69] text-white border-[#FF8C69] shadow-[0_3px_10px_rgba(255,140,105,0.3)]"
-                : "bg-[var(--surface-card)] text-[var(--foreground)] border-[var(--surface-border)] hover:border-[#FF8C69]"
+                ? "bg-[#C84B24] text-white border-[#C84B24] shadow-[0_3px_10px_rgba(200,75,36,0.3)]"
+                : "bg-[var(--surface-card)] text-[var(--foreground)] border-[var(--surface-border)] hover:border-[#C84B24]"
             }`}
           >
             <Eye className="w-3.5 h-3.5" />
@@ -70,7 +70,7 @@ export function TopAccessibilityBar() {
             type="button"
             onClick={toggleTheme}
             aria-label={theme === "warm" ? "Switch to Dark Mode" : "Switch to Warm Mode"}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--surface-card)] border border-[var(--surface-border)] text-xs font-bold text-[var(--foreground)] hover:border-[#FF8C69]"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 max-md:min-h-[44px] rounded-full bg-[var(--surface-card)] border border-[var(--surface-border)] text-xs font-bold text-[var(--foreground)] hover:border-[#C84B24]"
           >
             {theme === "warm" ? (
               <>
@@ -89,7 +89,7 @@ export function TopAccessibilityBar() {
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--surface-card)] border border-[var(--surface-border)] text-xs font-bold text-[var(--foreground)] hover:border-[#FF8C69]"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 max-md:min-h-[44px] max-md:min-w-[44px] justify-center rounded-full bg-[var(--surface-card)] border border-[var(--surface-border)] text-xs font-bold text-[var(--foreground)] hover:border-[#C84B24]"
           >
             <Settings className="w-3.5 h-3.5 text-[#FF8C69]" />
             <span className="hidden sm:inline">Settings</span>

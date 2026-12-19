@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Flame,
   Heart,
+  Loader2,
   Quote,
   RefreshCw,
   ShieldCheck,
@@ -108,6 +109,8 @@ export function WellbeingMirror() {
   const [kindChecks, setKindChecks] = useState<Record<string, boolean>>({});
   const [journalText, setJournalText] = useState<string>("");
   const [journalSaved, setJournalSaved] = useState(false);
+  const [isSavingNote, setIsSavingNote] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [aiAdvice, setAiAdvice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -174,23 +177,31 @@ export function WellbeingMirror() {
   };
 
   const handleSaveJournal = () => {
+    setSyncError(null);
+    setJournalSaved(false);
     try {
       window.localStorage.setItem(JOURNAL_STORAGE_KEY, journalText);
-      setJournalSaved(true);
-      window.setTimeout(() => setJournalSaved(false), 2000);
-      createBackendWellbeingCheckin({
-        mood,
-        energy: mood === "rough" || mood === "low" ? 2 : 4,
-        stress: mood === "rough" ? 4 : mood === "low" ? 3 : 2,
-        note: journalText,
-      })
-        .then((res) => {
-          if (res.ai_advice) setAiAdvice(res.ai_advice);
-        })
-        .catch(() => {});
     } catch {
       // ignore
     }
+    setIsSavingNote(true);
+    createBackendWellbeingCheckin({
+      mood,
+      energy: mood === "rough" || mood === "low" ? 2 : 4,
+      stress: mood === "rough" ? 4 : mood === "low" ? 3 : 2,
+      note: journalText,
+    })
+      .then((res) => {
+        if (res.ai_advice) setAiAdvice(res.ai_advice);
+        setJournalSaved(true);
+        window.setTimeout(() => setJournalSaved(false), 3000);
+      })
+      .catch(() => {
+        setSyncError("Couldn't sync with Sparky right now — saved locally.");
+      })
+      .finally(() => {
+        setIsSavingNote(false);
+      });
   };
 
   const handleDeleteJournal = () => {
@@ -495,18 +506,40 @@ export function WellbeingMirror() {
             className="w-full rounded-2xl border border-[#E5E7EB] bg-[#FFFDF9] p-4 text-sm text-[#111827] leading-[1.7] focus:outline-none focus:ring-2 focus:ring-[#FF8C69]"
           />
 
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[#2E8B57]">
-              {journalSaved ? "Saved & synced ✓" : ""}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[#2E8B57] inline-flex items-center gap-1.5">
+              {isSavingNote ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#9E3B1B]" />
+                  <span className="text-[#4E473F]">Sparky is writing a gentle note...</span>
+                </>
+              ) : journalSaved ? (
+                "Saved & synced ✓"
+              ) : null}
             </span>
             <button
               type="button"
+              disabled={isSavingNote}
               onClick={handleSaveJournal}
-              className="rounded-full bg-[#111827] px-5 py-2 text-xs font-bold text-white hover:bg-[#374151]"
+              className="rounded-full bg-[#111827] px-5 py-2 text-xs font-bold text-white hover:bg-[#374151] disabled:opacity-60 inline-flex items-center gap-2"
             >
-              Save Private Note
+              {isSavingNote && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              <span>{isSavingNote ? "Saving..." : "Save Private Note"}</span>
             </button>
           </div>
+
+          {syncError && (
+            <div className="rounded-2xl bg-[#FEF2F2] border border-[#FECACA] px-4 py-2.5 flex items-center justify-between gap-3 text-xs text-[#991B1B]">
+              <span>{syncError}</span>
+              <button
+                type="button"
+                onClick={handleSaveJournal}
+                className="font-extrabold underline shrink-0"
+              >
+                Retry
+              </button>
+            </div>
+          )}
 
           {aiAdvice && (
             <div className="rounded-2xl bg-[#F3EFFD] border border-[#D8CEF6] p-4 space-y-1">
