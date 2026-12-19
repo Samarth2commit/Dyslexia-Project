@@ -356,7 +356,7 @@ function DynamicChapterWorkspaceContent({
             </button>
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex overflow-x-auto whitespace-nowrap snap-x gap-2 no-scrollbar pb-1">
             {[
               { id: "notes", label: "Adaptive Notes", icon: BookOpen },
               { id: "visuals", label: "Diagram & Visuals", icon: Rocket },

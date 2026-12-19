@@ -110,6 +110,17 @@ export function StudyCompanionDrawer({
     }
   }, [isOpen, messages.length, isLoading]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      const prev = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      return () => {
+        document.body.style.overflow = prev;
+      };
+    }
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const statusLine = isLoading
@@ -201,10 +212,10 @@ export function StudyCompanionDrawer({
       <aside
         role="dialog"
         aria-label="Sparky AI Study Companion"
-        className={`fixed bottom-4 right-4 z-50 rounded-3xl glass-surface shadow-2xl border border-[var(--surface-border)] flex flex-col overflow-hidden transition-all duration-200 ${
+        className={`fixed bottom-4 right-4 max-md:bottom-2 max-md:right-2 max-md:left-2 z-50 rounded-3xl glass-surface shadow-2xl border border-[var(--surface-border)] flex flex-col overflow-hidden overscroll-y-contain transition-all duration-200 ${
           isExpanded
-            ? "w-[680px] max-w-[calc(100vw-2rem)] h-[650px] max-h-[88vh]"
-            : "w-[395px] max-w-[calc(100vw-2rem)] h-[540px] max-h-[82vh]"
+            ? "w-[680px] max-w-[calc(100vw-2rem)] max-md:max-w-none max-md:w-auto h-[650px] max-h-[88dvh]"
+            : "w-[395px] max-w-[calc(100vw-2rem)] max-md:max-w-none max-md:w-auto h-[540px] max-h-[82dvh]"
         }`}
       >
         {/* Header with Animated Sparky */}
@@ -497,7 +508,7 @@ export function StudyCompanionDrawer({
         {/* Multi-Modal Input Bar */}
         <form
           onSubmit={handleSubmit}
-          className="bg-white border-t border-[#E5E7EB] p-3.5 flex items-center gap-2"
+          className="bg-white border-t border-[#E5E7EB] p-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] flex items-center gap-2"
         >
           <button
             type="button"

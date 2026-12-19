@@ -27,6 +27,15 @@ export function TrickyWordModal({
     }
     if (word) {
       document.addEventListener("keydown", handleKey);
+      const prevOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      return () => {
+        document.body.style.overflow = prevOverflow;
+        document.removeEventListener("keydown", handleKey);
+        if (typeof window !== "undefined" && "speechSynthesis" in window) {
+          window.speechSynthesis.cancel();
+        }
+      };
     }
     return () => {
       document.removeEventListener("keydown", handleKey);
@@ -63,7 +72,7 @@ export function TrickyWordModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="tricky-word-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 flex items-center max-md:items-end justify-center p-4 max-md:p-0"
     >
       <div
         onClick={onClose}
@@ -71,7 +80,7 @@ export function TrickyWordModal({
         className="fixed inset-0 bg-[#111827]/30 backdrop-blur-[2px]"
       />
 
-      <div className="relative z-10 w-full max-w-md rounded-[28px] bg-[#FFFDF9] border border-[#ECE4DA] p-6 shadow-[0_20px_50px_rgba(0,0,0,0.14)] space-y-4">
+      <div className="relative z-10 w-full max-w-md max-md:max-w-none rounded-[28px] max-md:rounded-b-none max-md:rounded-t-3xl bg-[#FFFDF9] border border-[#ECE4DA] p-6 max-md:pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-[0_20px_50px_rgba(0,0,0,0.14)] space-y-4">
         {/* Top Row: Header tag + Close */}
         <div className="flex items-center justify-between">
           <span className="text-xs font-extrabold uppercase tracking-wider text-[#2E5E4E]">

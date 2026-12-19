@@ -66,7 +66,7 @@ export function PlannerTimeline({ blocks, onChange, showNowLine = true }: Props)
                   <h3 className="mt-1 font-bold text-[#111827]">{block.title}</h3>
                   <p className="text-sm font-medium text-[#4B5563]">{formatTime(block.start)} – {formatTime(block.end)}</p>
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button onClick={() => update(block.id, { alarmEnabled: !block.alarmEnabled })} className="rounded-full bg-white/80 p-2" aria-label={block.alarmEnabled ? "Disable alarm" : "Enable alarm"}>{block.alarmEnabled ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}</button>
                   <select aria-label={`Lead time for ${block.title}`} value={block.leadMinutes ?? 0} onChange={(e) => update(block.id, { leadMinutes: Number(e.target.value) as 0 | 5 | 10 })} className="rounded-xl bg-white/80 px-2 py-2 text-xs"><option value={0}>At time</option><option value={5}>5 min before</option><option value={10}>10 min before</option></select>
                   <button onClick={() => editBlock(block)} className="rounded-full bg-white/80 p-2" aria-label={`Edit ${block.title}`}><Pencil className="h-4 w-4" /></button>

@@ -17,9 +17,9 @@ export function TopAccessibilityBar() {
   } = useThemeAndAccessibility();
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[var(--surface-border)] glass-surface px-4 sm:px-6 lg:px-10 py-2.5">
-      <div className="mx-auto max-w-[1320px] flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
+    <header className="sticky top-0 z-30 border-b border-[var(--surface-border)] glass-surface px-3 sm:px-6 lg:px-10 py-2.5">
+      <div className="mx-auto max-w-[1320px] flex items-center justify-between gap-2 sm:gap-3 flex-nowrap md:flex-wrap">
+        <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
             onClick={() => setMobileNavOpen(true)}
@@ -29,25 +29,26 @@ export function TopAccessibilityBar() {
             <Menu className="h-4 w-4" />
           </button>
 
-          <span className="text-xs font-extrabold uppercase tracking-wider text-[var(--muted)]">
+          <span className="hidden sm:inline text-xs font-extrabold uppercase tracking-wider text-[var(--muted)] truncate">
             {dyslexicMode ? "Dyslexic Reader Active" : "Standard Reader"}
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-nowrap md:flex-wrap">
           {/* Prominent Global Dyslexia Mode Toggle */}
           <button
             type="button"
             onClick={toggleDyslexicMode}
             aria-pressed={dyslexicMode}
-            className={`inline-flex items-center gap-2 px-3.5 py-1.5 max-md:min-h-[44px] rounded-full text-xs font-extrabold border transition-all ${
+            className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 max-md:min-h-[44px] rounded-full text-xs font-extrabold border transition-all active:scale-[0.98] ${
               dyslexicMode
                 ? "bg-[#C84B24] text-white border-[#C84B24] shadow-[0_3px_10px_rgba(200,75,36,0.3)]"
                 : "bg-[var(--surface-card)] text-[var(--foreground)] border-[var(--surface-border)] hover:border-[#C84B24]"
             }`}
           >
-            <Eye className="w-3.5 h-3.5" />
-            Dyslexia Mode: {dyslexicMode ? "ON" : "OFF"}
+            <Eye className="w-3.5 h-3.5 shrink-0" />
+            <span className="sm:hidden">Dyslexia {dyslexicMode ? "ON" : "OFF"}</span>
+            <span className="hidden sm:inline">Dyslexia Mode: {dyslexicMode ? "ON" : "OFF"}</span>
           </button>
 
           {/* Font Switcher when Dyslexia Mode is ON */}
@@ -70,17 +71,17 @@ export function TopAccessibilityBar() {
             type="button"
             onClick={toggleTheme}
             aria-label={theme === "warm" ? "Switch to Dark Mode" : "Switch to Warm Mode"}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 max-md:min-h-[44px] rounded-full bg-[var(--surface-card)] border border-[var(--surface-border)] text-xs font-bold text-[var(--foreground)] hover:border-[#C84B24]"
+            className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 max-md:min-h-[44px] max-md:min-w-[44px] justify-center rounded-full bg-[var(--surface-card)] border border-[var(--surface-border)] text-xs font-bold text-[var(--foreground)] hover:border-[#C84B24] active:scale-[0.98] transition-transform"
           >
             {theme === "warm" ? (
               <>
                 <Moon className="w-3.5 h-3.5 text-[#FF8C69]" />
-                <span>Dark Mode</span>
+                <span className="hidden md:inline">Dark Mode</span>
               </>
             ) : (
               <>
                 <Sun className="w-3.5 h-3.5 text-[#FF8C69]" />
-                <span>Warm Paper</span>
+                <span className="hidden md:inline">Warm Paper</span>
               </>
             )}
           </button>

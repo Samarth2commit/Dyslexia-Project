@@ -26,11 +26,16 @@ export function RagTutorDrawer({
 
   useEffect(() => {
     if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
   }, [open, onClose]);
 
   const handleAsk = async (e: React.FormEvent) => {
@@ -63,7 +68,7 @@ export function RagTutorDrawer({
       aria-label={`Ask ${bookTitle}`}
     >
       <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
-      <aside className="relative z-10 w-full max-w-lg bg-[#FFF8F2] h-full shadow-2xl border-l border-[#E5E7EB] flex flex-col">
+      <aside className="relative z-10 w-full max-w-lg bg-[#FFF8F2] h-[100dvh] overscroll-y-contain pb-[env(safe-area-inset-bottom)] shadow-2xl border-l border-[#E5E7EB] flex flex-col">
         <div className="p-6 bg-white border-b border-[#E5E7EB] flex items-start justify-between gap-4">
           <div>
             <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#FF8C69] flex items-center gap-1.5">

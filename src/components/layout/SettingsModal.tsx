@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   X,
   User,
@@ -32,6 +32,15 @@ export function SettingsModal() {
   const [dailyCapMins, setDailyCapMins] = useState<number>(120);
   const [copiedReport, setCopiedReport] = useState<boolean>(false);
   const [signedOutBanner, setSignedOutBanner] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!settingsOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [settingsOpen]);
 
   if (!settingsOpen) return null;
 
@@ -75,7 +84,7 @@ export function SettingsModal() {
         aria-hidden="true"
       />
 
-      <div className="relative z-10 w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-[var(--surface-card)] border border-[var(--surface-border)] p-6 sm:p-7 shadow-2xl space-y-6 text-[var(--foreground)]">
+      <div className="relative z-10 w-full max-w-2xl max-h-[90dvh] overflow-y-auto overscroll-y-contain rounded-3xl bg-[var(--surface-card)] border border-[var(--surface-border)] p-5 sm:p-7 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl space-y-6 text-[var(--foreground)]">
         {/* Header */}
         <div className="flex items-start justify-between gap-3 pb-4 border-b border-[var(--surface-border)]">
           <div>
