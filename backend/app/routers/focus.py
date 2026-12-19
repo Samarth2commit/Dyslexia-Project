@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import APIRouter
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.routers.progress import get_student_progress
 from app.services.state_store import list_records, upsert_record
@@ -16,7 +16,7 @@ router = APIRouter(prefix="/api/focus", tags=["focus-studio"])
 class FocusSessionCreate(BaseModel):
     subject_id: str = "general"
     chapter_title: str = ""
-    duration_minutes: int = 25
+    duration_minutes: int = Field(default=25, ge=1, le=240)
     completed: bool = True
     student_id: str = "default"
 

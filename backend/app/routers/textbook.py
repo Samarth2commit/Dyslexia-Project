@@ -102,7 +102,14 @@ async def upload_textbook(
     dest_path: Path = settings.UPLOADS_DIR / f"{book_id}.pdf"
     dest_path.write_bytes(content)
 
-    pages = extract_pdf_pages(dest_path)
+    try:
+        pages = extract_pdf_pages(dest_path)
+    except Exception as exc:
+        dest_path.unlink(missing_ok=True)
+        raise HTTPException(
+            status_code=400,
+            detail="Corrupted or unreadable PDF file.",
+        ) from exc
     if len(pages) > MAX_PDF_PAGES:
         dest_path.unlink(missing_ok=True)
         raise HTTPException(
