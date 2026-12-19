@@ -248,9 +248,9 @@ Distributed under the **MIT License**. See the `LICENSE` file for more informati
 
 ## 📬 Contact & Support
 
-* **Project Maintainer:** [Your Name]
-* **Email:** your.email@example.com
-* **GitHub:** [@your-username](https://github.com/your-username)
-* **Project Link:** [https://github.com/your-username/Dyslexia-project](https://github.com/your-username/Dyslexia-project)
+* **Project Maintainer:Samarth Bhosale
+* **Email:Bhosalesamarth2775@gmail.com
+* **GitHub: https://github.com/Samarth2commit
+* **Project Link:https://github.com/your-username/Dyslexia-project
 
 *Built with ❤️ for a more accessible world.*
