@@ -68,18 +68,21 @@ export function StudentProfileCard({ streakDays = 4 }: { streakDays?: number }) 
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2.5 z-40 w-80 sm:w-96 rounded-3xl bg-[var(--surface-card)] border border-[var(--surface-border)] p-5 shadow-2xl space-y-4">
+        <div
+          data-testid="sam-profile-popover"
+          className="absolute right-0 mt-2.5 z-40 w-80 sm:w-96 rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-5 shadow-2xl space-y-4 text-[var(--text-primary)]"
+        >
           {/* Student Info */}
-          <div className="flex items-center justify-between gap-3 pb-3 border-b border-[var(--surface-border)]">
+          <div className="flex items-center justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
             <div className="flex items-center gap-3">
               <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FF8C69] to-[#E67E22] text-base font-extrabold text-white">
                 S
               </span>
               <div>
-                <p className="text-sm font-extrabold text-[var(--foreground)]">
+                <p className="text-sm font-extrabold text-[var(--text-primary)]">
                   Sam (Visual Explorer)
                 </p>
-                <p className="text-xs text-[var(--muted)]">
+                <p className="text-xs text-[var(--text-secondary)]">
                   Maharashtra SSC · Class 10
                 </p>
               </div>
@@ -91,7 +94,7 @@ export function StudentProfileCard({ streakDays = 4 }: { streakDays?: number }) 
                 setSettingsOpen(true);
               }}
               aria-label="Open settings"
-              className="p-2 rounded-full bg-[var(--surface-soft)] text-[var(--foreground)] hover:opacity-80"
+              className="p-2 rounded-full bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:opacity-80"
             >
               <Settings className="w-4 h-4" />
             </button>
@@ -99,19 +102,19 @@ export function StudentProfileCard({ streakDays = 4 }: { streakDays?: number }) 
 
           {/* Streak & Day Freezes */}
           <div className="grid grid-cols-2 gap-2.5">
-            <div className="rounded-2xl bg-[var(--surface-soft)]/70 border border-[var(--surface-border)] p-3">
-              <span className="inline-flex items-center gap-1 text-xs font-bold text-[#C2410C]">
+            <div className="rounded-2xl bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] p-3">
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-[var(--accent-text)]">
                 <Flame className="w-3.5 h-3.5" /> Active Streak
               </span>
-              <p className="text-lg font-extrabold text-[var(--foreground)] mt-0.5">
+              <p className="text-lg font-extrabold text-[var(--text-primary)] mt-0.5">
                 4 Days
               </p>
             </div>
-            <div className="rounded-2xl bg-[var(--surface-soft)]/70 border border-[var(--surface-border)] p-3">
-              <span className="inline-flex items-center gap-1 text-xs font-bold text-[#0369A1]">
+            <div className="rounded-2xl bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] p-3">
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-[var(--accent-text)]">
                 <Snowflake className="w-3.5 h-3.5" /> Day Freezes
               </span>
-              <p className="text-lg font-extrabold text-[var(--foreground)] mt-0.5">
+              <p className="text-lg font-extrabold text-[var(--text-primary)] mt-0.5">
                 2 Protected
               </p>
             </div>
