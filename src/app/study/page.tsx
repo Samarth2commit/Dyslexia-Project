@@ -165,8 +165,7 @@ function StudyPageContent() {
           Your Study Subjects
         </h1>
         <p className="text-sm sm:text-[15px] font-medium text-[#6B7280] max-w-2xl">
-          Pick a subject below to explore Balbharati chapters, track your
-          progress, and study at your own pace.
+          Pick a subject and learn at your own pace.
         </p>
       </header>
 

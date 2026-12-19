@@ -12,45 +12,47 @@ export function HeroBanner({ algebraProgress }: HeroBannerProps) {
     <div className="space-y-3.5">
       <section
         aria-label="Up next study session"
-        className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#F7DEC0] via-[#F2CCA4] to-[#ECB88A] p-6 sm:p-7 shadow-[0_4px_20px_rgba(0,0,0,0.04)] border border-[#E2BA90]/60"
+        className="hero-banner-surface relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#F7DEC0] via-[#F2CCA4] to-[#ECB88A] p-6 sm:p-7 shadow-[0_4px_20px_rgba(0,0,0,0.04)] border border-[#E2BA90]/60"
       >
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
           <div className="flex-1 max-w-xl space-y-4">
             {/* Status Badge + Time */}
-            <div className="flex flex-wrap items-center gap-3 text-sm font-medium text-[#4B5563]">
+            <div className="flex flex-wrap items-center gap-2.5 text-sm font-medium text-[var(--text-secondary)]">
               <span className="inline-flex items-center rounded-full bg-[#E6F8E8] px-3 py-1 text-xs font-bold tracking-wide text-[#237A4B]">
                 UP NEXT
               </span>
-              <span className="text-[#374151] font-medium">
-                • &nbsp;9:00 AM - 10:00 AM
-              </span>
-              <span className="inline-flex items-center rounded-full bg-[#F8F1E5]/70 px-3 py-1 text-xs font-bold text-[#5A4634]">
-                Goal: 45 min today
+              <span className="font-medium text-[var(--text-primary)]">
+                9:00 AM - 10:00 AM
               </span>
             </div>
 
             {/* Headline */}
-            <h2 className="text-2xl sm:text-[28px] font-bold tracking-tight text-[#111827] leading-[1.25]">
+            <h2 className="text-2xl sm:text-[28px] font-bold tracking-tight text-[var(--text-primary)] leading-[1.25]">
               Linear Equations in Two Variables
             </h2>
 
-            {/* Metadata Row */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <div className="rounded-2xl bg-[#F8F1E5]/65 backdrop-blur-xs px-4 py-2.5 border border-white/40">
-                <p className="text-xs font-medium text-[#645A4F]">Subject</p>
-                <p className="text-sm font-semibold text-[#231F1B]">
-                  Algebra (Part 1)
-                </p>
-              </div>
-              <div className="rounded-2xl bg-[#F8F1E5]/65 backdrop-blur-xs px-4 py-2.5 border border-white/40">
-                <p className="text-xs font-medium text-[#645A4F]">Grade</p>
-                <p className="text-sm font-semibold text-[#231F1B]">10th SSC</p>
-              </div>
-              <div className="rounded-2xl bg-[#F8F1E5]/65 backdrop-blur-xs px-4 py-2.5 border border-white/40">
-                <p className="text-xs font-medium text-[#645A4F]">Progress</p>
-                <p className="text-sm font-semibold text-[#231F1B]">
-                  {algebraProgress}% complete
-                </p>
+            {/* Subject Badge + Visual Progress Bar */}
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="inline-flex items-center rounded-full bg-[var(--bg-surface-elevated)] px-3.5 py-1.5 text-xs font-bold text-[var(--text-primary)] border border-[var(--border-subtle)]">
+                Algebra (Part 1)
+              </span>
+              <div className="flex-1 min-w-[160px] max-w-xs flex items-center gap-2.5">
+                <div
+                  role="progressbar"
+                  aria-valuenow={algebraProgress}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label="Chapter progress"
+                  className="h-2.5 flex-1 overflow-hidden rounded-full bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)]"
+                >
+                  <div
+                    className="h-full rounded-full bg-[var(--accent-primary)] transition-all duration-300"
+                    style={{ width: `${Math.max(4, algebraProgress)}%` }}
+                  />
+                </div>
+                <span className="inline-flex items-center rounded-full bg-[var(--bg-surface-elevated)] px-2.5 py-0.5 text-xs font-extrabold text-[var(--text-primary)] border border-[var(--border-subtle)]">
+                  {algebraProgress}%
+                </span>
               </div>
             </div>
 
@@ -58,7 +60,7 @@ export function HeroBanner({ algebraProgress }: HeroBannerProps) {
             <div className="pt-1">
               <Link
                 href="/study?subject=algebra"
-                className="group inline-flex items-center gap-3 rounded-full bg-[#C84B24] pl-5 pr-2 py-2 text-sm font-semibold text-white shadow-[0_6px_16px_rgba(200,75,36,0.35)] transition-all duration-200 ease-out hover:bg-[#B03E1B] hover:shadow-[0_8px_20px_rgba(176,62,27,0.45)]"
+                className="group inline-flex items-center gap-3 rounded-full bg-[var(--accent-primary)] pl-5 pr-2 py-2 text-sm font-semibold text-white shadow-[0_6px_16px_rgba(200,75,36,0.35)] transition-all duration-200 ease-out hover:opacity-95"
               >
                 <span>Start studying</span>
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#9E3B1B] transition-transform duration-200 group-hover:translate-x-0.5">

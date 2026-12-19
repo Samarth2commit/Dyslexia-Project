@@ -290,7 +290,7 @@ export function WellbeingMirror() {
                 style={{
                   backgroundColor: mood === opt.id ? opt.bg : "#FAF8F5",
                 }}
-                className={`rounded-full px-4 py-2 text-xs sm:text-sm font-bold border transition-all ${
+                className={`wellbeing-pill-dark-safe rounded-full px-4 py-2 text-xs sm:text-sm font-bold border transition-all ${
                   mood === opt.id
                     ? "border-[#111827] text-[#111827] shadow-xs"
                     : "border-[#E5E7EB] text-[#4B5563] hover:bg-[#FFF8F2]"
@@ -396,7 +396,7 @@ export function WellbeingMirror() {
         <section className="lg:col-span-5 rounded-3xl bg-white border border-[#F0E8E0] p-6 shadow-[0_4px_20px_rgba(0,0,0,0.03)] text-center space-y-4">
           <div className="flex items-center justify-between text-left">
             <div>
-              <p className="text-xs font-extrabold uppercase tracking-wider text-[#2E8B57]">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-[#1F6A40]">
                 1-Minute Reset
               </p>
               <h2 className="text-base font-bold text-[#111827]">
@@ -408,10 +408,10 @@ export function WellbeingMirror() {
 
           <div className="py-4 flex flex-col items-center justify-center gap-3">
             <div
-              className={`w-32 h-32 rounded-full flex flex-col items-center justify-center border-4 transition-all duration-1000 ${
+              className={`pastel-surface-dark-safe w-32 h-32 rounded-full flex flex-col items-center justify-center border-4 transition-all duration-1000 ${
                 breathingActive
                   ? "scale-110 bg-[#D6F3EE] border-[#74C9BC]"
-                  : "scale-100 bg-[#FFF8F2] border-[#FFE5CC]"
+                  : "scale-100 bg-[var(--bg-surface-elevated)] border-[var(--border-subtle)]"
               }`}
             >
               <span className="text-2xl font-extrabold text-[#111827] tabular-nums">
@@ -455,7 +455,7 @@ export function WellbeingMirror() {
               <div
                 key={m.title}
                 style={{ backgroundColor: m.unlocked ? m.bg : "#FAF8F5" }}
-                className={`rounded-2xl p-4 border transition-opacity ${
+                className={`pastel-surface-dark-safe rounded-2xl p-4 border transition-opacity ${
                   m.unlocked
                     ? "border-black/5"
                     : "border-[#E5E7EB] opacity-60"

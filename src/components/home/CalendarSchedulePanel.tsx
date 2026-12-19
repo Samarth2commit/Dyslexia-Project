@@ -28,6 +28,22 @@ const HOUR_ROW_HEIGHT = 52; // px per hour row for accurate time-block alignment
 // Study days with subtle indicator dots
 const STUDY_DAYS = new Set([1, 3, 6, 8, 10, 11, 14, 15, 17, 18, 21, 22, 25, 28]);
 
+function shortenScheduleTitle(title: string, category: string): string {
+  const lower = title.toLowerCase();
+  if (lower.includes("breakfast")) return "Breakfast";
+  if (lower.includes("wake up") || lower.includes("hydrate")) return "Morning Routine";
+  if (lower.includes("yoga") || lower.includes("breath")) return "Yoga & Breath";
+  if (lower.includes("tuition")) return "Tuition Class";
+  if (lower.includes("school")) return "School";
+  if (lower.includes("self-study") || lower.includes("study")) {
+    const words = title.replace(/morning|evening|self-study|—|-/gi, " ").trim().split(/\s+/).filter(Boolean);
+    return words.length > 0 ? `${words.slice(0, 2).join(" ")} Study` : "Study Block";
+  }
+  const parts = title.split(/\s+/).filter(Boolean);
+  if (parts.length <= 3) return title;
+  return parts.slice(0, 2).join(" ") || category;
+}
+
 export function CalendarSchedulePanel() {
   const router = useRouter();
   const [viewDate, setViewDate] = useState(() => new Date(2026, 11, 1));
@@ -152,7 +168,7 @@ export function CalendarSchedulePanel() {
         </div>
 
         {/* Weekday Headers */}
-        <div className="grid grid-cols-7 text-center text-xs font-medium text-[#9CA3AF] mb-2">
+        <div className="grid grid-cols-7 text-center text-xs font-medium text-[#645A4F] mb-2">
           {WEEKDAYS.map((day) => (
             <div key={day} className="py-1">
               {day}
@@ -232,7 +248,7 @@ export function CalendarSchedulePanel() {
               style={{ top: `${idx * HOUR_ROW_HEIGHT}px`, height: `${HOUR_ROW_HEIGHT}px` }}
               className="absolute left-0 right-0 flex items-start"
             >
-              <span className="w-12 shrink-0 text-xs font-medium text-[#9CA3AF] -mt-2">
+              <span className="w-12 shrink-0 text-xs font-medium text-[#645A4F] -mt-2">
                 {slot.label}
               </span>
               <div className="flex-1 border-t border-dashed border-[#F3ECE6]" />
@@ -254,17 +270,29 @@ export function CalendarSchedulePanel() {
               Livelihood: "#FFF8DA", Break: "#EEF7F8", Commute: "#E8F4FF",
               Rest: "#EDF5FF", Custom: "#F5F3F0",
             };
+            const dotColors: Record<string, string> = {
+              Study: "#10B981", School: "#3B82F6", Tuition: "#E05D34",
+              "Well-being": "#8B5CF6", "Sports & Social": "#F97316",
+              Livelihood: "#D97706", Break: "#06B6D4", Commute: "#2563EB",
+              Rest: "#6366F1", Custom: "#78716C",
+            };
+            const shortTitle = shortenScheduleTitle(item.title, item.category);
             return (
               <Link
                 key={item.id}
                 href={item.category === "Study" ? "/study" : `/calendar?date=${selectedDateKey}&view=day`}
                 style={{ top: `${topOffset}px`, height: `${blockHeight}px`, backgroundColor: cardColors[item.category] ?? "#F5F3F0" }}
                 aria-label={`${item.category}: ${item.title}`}
-                className="group absolute left-12 right-0 flex items-center rounded-2xl px-3.5 py-2 shadow-[0_2px_10px_rgba(0,0,0,0.03)]"
+                className="timeline-block group absolute left-12 right-0 flex items-center gap-2 rounded-2xl px-3.5 py-2 shadow-[0_2px_10px_rgba(0,0,0,0.03)]"
               >
+                <span
+                  aria-hidden="true"
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: dotColors[item.category] ?? "#78716C" }}
+                />
                 <div className="min-w-0">
-                  <p className="truncate text-xs sm:text-sm font-bold text-[#111827] leading-tight">{item.title}</p>
-                  <p className="mt-0.5 truncate text-[11px] font-medium text-[#4B5563]">{item.category}</p>
+                  <p className="text-xs sm:text-sm font-bold text-[#111827] leading-tight">{shortTitle}</p>
+                  <p className="mt-0.5 text-[11px] font-medium text-[#4B5563]">{item.category}</p>
                 </div>
               </Link>
             );

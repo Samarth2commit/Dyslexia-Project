@@ -14,8 +14,7 @@ export default function FocusPage() {
           Gentle Focus Timer &amp; Growth Tree
         </h1>
         <p className="text-sm sm:text-[15px] font-medium text-[#6B7280] max-w-2xl leading-[1.6]">
-          Study in calm, distraction-free intervals with ambient soundscapes,
-          brain-dump sticky notes, and your growing Focus Tree.
+          Calm study intervals, ambient soundscapes, and brain-dump notes.
         </p>
       </header>
 

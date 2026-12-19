@@ -42,7 +42,7 @@ export default function Science1DashboardPage() {
               Science and Technology Part 1
             </h1>
             <p className="text-sm sm:text-[15px] font-medium text-[#374151] leading-[1.6]">
-              Dyslexia-friendly adaptive notes, tricky-word pop-outs, animated textbook diagrams, interactive simulations, and guided rocket missions.
+              Adaptive notes, diagrams, simulations, and guided rocket missions.
             </p>
           </div>
 
@@ -99,7 +99,7 @@ export default function Science1DashboardPage() {
                 <div className="flex items-center justify-between gap-2">
                   <span
                     style={{ backgroundColor: chapter.accentBg }}
-                    className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold text-[#111827]"
+                    className="pastel-surface-dark-safe inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold text-[#111827] border border-transparent"
                   >
                     Chapter {chapter.number}
                   </span>

@@ -197,8 +197,7 @@ function DynamicBookOverviewContent({
             {subjectTitle}
           </h1>
           <p className="text-sm text-[#4B5563] leading-relaxed">
-            Dyslexia-friendly adaptive notes, tricky-word pop-outs, one-shot YouTube lectures,
-            year-wise Board PYQs, and guided rocket missions.
+            Adaptive notes, videos, Board PYQs, and guided chapters.
           </p>
         </div>
 

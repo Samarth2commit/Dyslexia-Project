@@ -17,7 +17,7 @@ function SubjectMiniIcon({ subjectId }: { subjectId: string }) {
 }
 
 export function LessonsToday({ tasksToday = [] }: { tasksToday?: BackendPlannerTask[] }) {
-  const displayLessons: LessonItem[] =
+  const rawLessons: LessonItem[] =
     tasksToday.length > 0
       ? tasksToday.map((t) => ({
           id: t.id,
@@ -34,6 +34,11 @@ export function LessonsToday({ tasksToday = [] }: { tasksToday?: BackendPlannerT
           tagText: "#237A4B",
         }))
       : LESSONS_TODAY;
+
+  const nonDuplicate = rawLessons.filter(
+    (l) => !l.title.toLowerCase().includes("linear equations in two variables")
+  );
+  const displayLessons = nonDuplicate.length > 0 ? nonDuplicate : rawLessons;
 
   return (
     <section aria-label="Lessons scheduled for today" className="space-y-4">
@@ -59,38 +64,27 @@ export function LessonsToday({ tasksToday = [] }: { tasksToday?: BackendPlannerT
             className="group flex flex-col justify-between rounded-3xl bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.03)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(0,0,0,0.06)]"
           >
             <div className="space-y-2.5">
-              <p className="text-xs font-medium text-[#6B7280]">
-                {lesson.timeSlot} &nbsp;•&nbsp; {lesson.gradeLabel}
+              <p className="text-xs font-medium text-[var(--text-secondary)]">
+                {lesson.timeSlot}
               </p>
-              <h3 className="text-base sm:text-[17px] font-bold text-[#111827] leading-snug">
+              <h3 className="text-base sm:text-[17px] font-bold text-[var(--text-primary)] leading-snug">
                 {lesson.title}
               </h3>
             </div>
 
             <div className="mt-5 flex items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  style={{
-                    backgroundColor: lesson.subjectBadgeBg,
-                    color: lesson.subjectBadgeText,
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold tracking-wide"
-                >
-                  <SubjectMiniIcon subjectId={lesson.subjectId} />
-                  {lesson.subjectLabel}
-                </span>
-                <span
-                  style={{
-                    backgroundColor: lesson.tagBg,
-                    color: lesson.tagText,
-                  }}
-                  className="inline-flex items-center rounded-full px-3 py-1 text-xs font-bold tracking-wide"
-                >
-                  {lesson.tag}
-                </span>
-              </div>
+              <span
+                style={{
+                  backgroundColor: lesson.subjectBadgeBg,
+                  color: lesson.subjectBadgeText,
+                }}
+                className="subject-pill-dark-safe inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold tracking-wide"
+              >
+                <SubjectMiniIcon subjectId={lesson.subjectId} />
+                {lesson.subjectLabel}
+              </span>
 
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FF8C69] text-white shadow-[0_4px_12px_rgba(255,140,105,0.3)] transition-transform duration-200 group-hover:translate-x-0.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-primary)] text-white shadow-[0_4px_12px_rgba(200,75,36,0.3)] transition-transform duration-200 group-hover:translate-x-0.5">
                 <ChevronRight className="h-4 w-4" strokeWidth={2.5} />
               </span>
             </div>

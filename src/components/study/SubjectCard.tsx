@@ -31,7 +31,7 @@ export function SubjectCard({
         }
       }}
       aria-label={`${subject.name}, ${completedCount} of ${totalCount} chapters completed, ${percentage} percent. Click to open chapters.`}
-      className="group relative cursor-pointer rounded-[28px] p-6 sm:p-7 min-h-[220px] flex flex-col justify-between shadow-[0_4px_20px_rgba(0,0,0,0.03)] transition-all duration-200 ease-out hover:-translate-y-1 hover:shadow-[0_10px_28px_rgba(0,0,0,0.06)]"
+      className="pastel-surface-dark-safe group relative cursor-pointer rounded-[28px] p-6 sm:p-7 min-h-[220px] flex flex-col justify-between border border-transparent shadow-[0_4px_20px_rgba(0,0,0,0.03)] transition-all duration-200 ease-out hover:-translate-y-1 hover:shadow-[0_10px_28px_rgba(0,0,0,0.06)]"
     >
       {/* Subtle decorative open-book watermark matching Reference 2 */}
       <div
