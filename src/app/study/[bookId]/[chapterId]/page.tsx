@@ -166,6 +166,7 @@ function DynamicChapterWorkspaceContent({
   const [activeTrickyWord, setActiveTrickyWord] = useState<TrickyWord | null>(
     null
   );
+  const [wordLookupLoading, setWordLookupLoading] = useState(false);
   const [highlightWords, setHighlightWords] = useState<string[]>([]);
   const [toolkitOpen, setToolkitOpen] = useState(false);
   const [toolkitInitialTab, setToolkitInitialTab] = useState<
@@ -414,7 +415,16 @@ function DynamicChapterWorkspaceContent({
                 }
                 highlightWords={highlightWords}
                 extraTrickyWords={glossaryMap}
-                onSelectTrickyWord={setActiveTrickyWord}
+                chapterTitle={chapter.title}
+                subjectName={subjectDisplayName}
+                onLookupStart={() => {
+                  setActiveTrickyWord(null);
+                  setWordLookupLoading(true);
+                }}
+                onSelectTrickyWord={(w) => {
+                  setWordLookupLoading(false);
+                  setActiveTrickyWord(w);
+                }}
               />
             </div>
           )}
@@ -545,8 +555,12 @@ function DynamicChapterWorkspaceContent({
 
       <TrickyWordModal
         word={activeTrickyWord}
-        onClose={() => setActiveTrickyWord(null)}
-        onOpenInteractiveModel={() => setWorkspaceTab("notes")}
+        isLoading={wordLookupLoading}
+        onClose={() => {
+          setWordLookupLoading(false);
+          setActiveTrickyWord(null);
+        }}
+        onOpenInteractiveModel={() => setWorkspaceTab("visuals")}
         onLearnMore={() => setWorkspaceTab("videos")}
       />
 

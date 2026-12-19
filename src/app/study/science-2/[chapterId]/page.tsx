@@ -60,6 +60,7 @@ function ChapterWorkspaceContent({
   const [quizInProgress, setQuizInProgress] = useState<boolean>(false);
   const [guidedGateNotice, setGuidedGateNotice] = useState<string | null>(null);
   const [activeTrickyWord, setActiveTrickyWord] = useState<TrickyWord | null>(null);
+  const [wordLookupLoading, setWordLookupLoading] = useState(false);
   const [highlightWords, setHighlightWords] = useState<string[]>([]);
   const [toolkitOpen, setToolkitOpen] = useState(false);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
@@ -396,7 +397,16 @@ function ChapterWorkspaceContent({
             <AdaptiveReader
               blocks={activeTopic.blocks}
               highlightWords={highlightWords}
-              onSelectTrickyWord={setActiveTrickyWord}
+              chapterTitle={chapter.title}
+              subjectName="Science and Technology Part 2"
+              onLookupStart={() => {
+                setActiveTrickyWord(null);
+                setWordLookupLoading(true);
+              }}
+              onSelectTrickyWord={(w) => {
+                setWordLookupLoading(false);
+                setActiveTrickyWord(w);
+              }}
               onOpenGlossary={() => setGlossaryOpen(true)}
               extraTrickyWords={SCIENCE2_TRICKY_WORDS}
             />
@@ -507,7 +517,11 @@ function ChapterWorkspaceContent({
       {/* Tricky Word Pop-Out Modal */}
       <TrickyWordModal
         word={activeTrickyWord}
-        onClose={() => setActiveTrickyWord(null)}
+        isLoading={wordLookupLoading}
+        onClose={() => {
+          setWordLookupLoading(false);
+          setActiveTrickyWord(null);
+        }}
         onOpenInteractiveModel={() => setWorkspaceTab("model")}
         onLearnMore={() => setWorkspaceTab("videos")}
       />

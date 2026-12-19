@@ -77,6 +77,7 @@ export function MonthGrid({
   return (
     <section
       aria-label="Monthly calendar grid"
+      data-demo="monthly-heatmap"
       className="rounded-3xl bg-white border border-[#F0E8E0] p-4 sm:p-6 shadow-[0_4px_20px_rgba(0,0,0,0.03)]"
     >
       <div className="grid grid-cols-7 gap-2 text-center mb-3">

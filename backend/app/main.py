@@ -18,6 +18,7 @@ from app.routers import (
     companion,
     dashboard,
     focus,
+    glossary,
     mock_exam,
     planner,
     progress,
@@ -132,6 +133,7 @@ app.include_router(subjects.router)
 app.include_router(tts.router)
 app.include_router(study.router)
 app.include_router(settings_router.router)
+app.include_router(glossary.router)
 
 
 @app.get("/health")

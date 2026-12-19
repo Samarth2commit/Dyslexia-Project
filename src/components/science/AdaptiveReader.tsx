@@ -3,12 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 import { BookMarked, ChevronDown, Eye, FlaskConical, HelpCircle, Lightbulb, Sparkles, Type, Volume2, VolumeX } from "lucide-react";
 import { AdaptiveBlock, TextbookCallout, TRICKY_WORDS, TrickyWord } from "@/data/science1-data";
+import { lookupBackendGlossaryWord } from "@/lib/platform-api";
 
 interface AdaptiveReaderProps {
   blocks: AdaptiveBlock[];
   highlightWords?: string[];
   extraTrickyWords?: Record<string, TrickyWord>;
+  chapterTitle?: string;
+  subjectName?: string;
   onSelectTrickyWord: (word: TrickyWord) => void;
+  onLookupStart?: () => void;
   onOpenGlossary?: () => void;
 }
 
@@ -137,7 +141,10 @@ export function AdaptiveReader({
   blocks,
   highlightWords = [],
   extraTrickyWords = {},
+  chapterTitle = "",
+  subjectName = "",
   onSelectTrickyWord,
+  onLookupStart,
   onOpenGlossary,
 }: AdaptiveReaderProps) {
   const mergedTrickyWords = { ...TRICKY_WORDS, ...extraTrickyWords };
@@ -319,13 +326,83 @@ export function AdaptiveReader({
     speakKaraoke(spokenText, block.id, () => setReadingBlockId(null));
   };
 
-  const renderFormattedWord = (word: string, keyPrefix: string, isKaraoke: boolean) => {
+  const handleAnyWordLookup = async (rawWord: string, sentence: string) => {
+    const clean = rawWord.replace(/^[^a-zA-Z]+|[^a-zA-Z]+$/g, "");
+    if (clean.length < 3) return;
+
+    const existing = mergedTrickyWords[clean.toLowerCase()];
+    if (existing) {
+      onSelectTrickyWord(existing);
+      return;
+    }
+
+    onLookupStart?.();
+    try {
+      const res = await lookupBackendGlossaryWord({
+        word: clean,
+        sentence: stripTokens(sentence).slice(0, 400),
+        chapter_title: chapterTitle,
+        subject: subjectName,
+      });
+      onSelectTrickyWord({
+        key: clean.toLowerCase(),
+        word: res.word || clean,
+        syllables: res.syllables,
+        phonetic: res.phonetic,
+        ipa: res.ipa,
+        part_of_speech: res.part_of_speech,
+        grammar_hint: res.grammar_hint,
+        general_meaning: res.general_meaning,
+        context_meaning: res.context_meaning,
+        visual_cue: res.visual_cue,
+        plainMeaning: res.context_meaning || res.general_meaning,
+        mentalPicture: res.general_meaning,
+        pronunciationHint: res.phonetic,
+      });
+    } catch {
+      onSelectTrickyWord({
+        key: clean.toLowerCase(),
+        word: clean,
+        syllables: splitWordSyllables(clean),
+        phonetic: clean.toUpperCase(),
+        part_of_speech: "Word",
+        grammar_hint: "Tap Listen to hear this word pronounced.",
+        general_meaning: `School reading term: "${clean}".`,
+        context_meaning: chapterTitle
+          ? `Used in ${chapterTitle} to explain this concept.`
+          : "Used in this concept.",
+        visual_cue: "📖",
+        plainMeaning: `Used in ${chapterTitle || "this concept"}.`,
+        mentalPicture: `School reading term: "${clean}".`,
+        pronunciationHint: clean.toUpperCase(),
+      });
+    }
+  };
+
+  const renderFormattedWord = (
+    word: string,
+    keyPrefix: string,
+    isKaraoke: boolean,
+    sentenceContext: string
+  ) => {
     const transformed = syllableSplit ? splitWordSyllables(word) : word;
+    const isLookupCandidate = word.replace(/[^a-zA-Z]/g, "").length >= 3;
+    const sharedProps = isLookupCandidate
+      ? {
+          onDoubleClick: () => handleAnyWordLookup(word, sentenceContext),
+          title: "Double-click to decode this word",
+        }
+      : {};
     if (!bionicReading) {
       return (
         <span
           key={keyPrefix}
-          className={isKaraoke ? "rounded bg-[var(--accent-soft)] px-0.5 font-extrabold underline decoration-[var(--accent-primary)]" : undefined}
+          {...sharedProps}
+          className={`${isLookupCandidate ? "cursor-pointer hover:underline hover:decoration-dotted " : ""}${
+            isKaraoke
+              ? "rounded bg-[var(--accent-soft)] px-0.5 font-extrabold underline decoration-[var(--accent-primary)]"
+              : ""
+          }`}
         >
           {transformed}
         </span>
@@ -335,7 +412,12 @@ export function AdaptiveReader({
     return (
       <span
         key={keyPrefix}
-        className={isKaraoke ? "rounded bg-[var(--accent-soft)] px-0.5 underline decoration-[var(--accent-primary)]" : undefined}
+        {...sharedProps}
+        className={`${isLookupCandidate ? "cursor-pointer hover:underline hover:decoration-dotted " : ""}${
+          isKaraoke
+            ? "rounded bg-[var(--accent-soft)] px-0.5 underline decoration-[var(--accent-primary)]"
+            : ""
+        }`}
       >
         <strong className="font-extrabold">{transformed.slice(0, splitAt)}</strong>
         <span className="font-normal opacity-90">{transformed.slice(splitAt)}</span>
@@ -363,7 +445,7 @@ export function AdaptiveReader({
                   start >= spokenRange.start &&
                   start < spokenRange.end
               );
-              return renderFormattedWord(tok, `${idx}-${tIdx}`, isKaraoke);
+              return renderFormattedWord(tok, `${idx}-${tIdx}`, isKaraoke, rawText);
             })}
           </span>
         );
@@ -383,6 +465,7 @@ export function AdaptiveReader({
         <button
           key={idx}
           type="button"
+          data-demo="tricky-word"
           onClick={() => onSelectTrickyWord(wordObj)}
           aria-label={`Explain tricky word: ${wordObj.word}`}
           className={`mx-0.5 inline-flex items-center rounded-lg px-2 py-0.5 font-semibold underline decoration-dotted underline-offset-4 transition-all duration-150 ${

@@ -506,3 +506,30 @@ export async function updateBackendSettings(
     body: JSON.stringify(patch),
   });
 }
+
+// On-Demand Glossary Lookup
+export interface GlossaryLookupResponse {
+  word: string;
+  syllables: string;
+  phonetic: string;
+  ipa: string;
+  part_of_speech: string;
+  grammar_hint: string;
+  general_meaning: string;
+  context_meaning: string;
+  visual_cue: string;
+  cached?: boolean;
+  fallback?: boolean;
+}
+
+export async function lookupBackendGlossaryWord(payload: {
+  word: string;
+  sentence: string;
+  chapter_title: string;
+  subject: string;
+}): Promise<GlossaryLookupResponse> {
+  return apiFetch("/api/glossary/lookup", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}

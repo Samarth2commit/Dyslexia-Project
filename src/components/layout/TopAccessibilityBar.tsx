@@ -1,11 +1,13 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Eye, Menu, Settings } from "lucide-react";
+import { Check, ChevronDown, Eye, Menu, Play, Settings } from "lucide-react";
 import {
   useThemeAndAccessibility,
   type AppTheme,
 } from "@/components/providers/ThemeAndAccessibilityProvider";
+import { useDemoTour } from "@/context/DemoContext";
+import { useAutoDemo } from "@/context/AutoDemoContext";
 
 const THEME_OPTIONS: Array<{
   id: AppTheme;
@@ -29,6 +31,9 @@ export function TopAccessibilityBar() {
     setSettingsOpen,
   } = useThemeAndAccessibility();
 
+  const demo = useDemoTour();
+  const autoDemo = useAutoDemo();
+  const highlightSetup = Boolean(demo?.isActive && demo.currentStep === 0);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
@@ -67,7 +72,33 @@ export function TopAccessibilityBar() {
           </button>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-nowrap md:flex-wrap">
+        <div className={`flex items-center gap-1.5 sm:gap-2 shrink-0 flex-nowrap md:flex-wrap ${highlightSetup ? "rounded-full ring-2 ring-[var(--accent-primary)] ring-offset-2 p-0.5" : ""}`}>
+          {/* ▶ Auto Demo Trigger Button */}
+          <button
+            type="button"
+            onClick={() => autoDemo?.startAutoDemo()}
+            aria-label="Start Auto Demo"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 max-md:min-h-[44px] rounded-full text-xs font-bold border border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-soft-text)] hover:opacity-90 transition-all active:scale-[0.98]"
+          >
+            <Play className="w-3 h-3 fill-current shrink-0" />
+            <span>Auto Demo</span>
+          </button>
+
+          {/* ▶ Demo Trigger Button */}
+          <button
+            type="button"
+            onClick={() => demo?.startDemo()}
+            aria-label="Start Guided Platform Demo"
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 max-md:min-h-[44px] rounded-full text-xs font-bold border transition-all active:scale-[0.98] ${
+              demo?.isActive
+                ? "bg-[var(--accent-soft)] text-[var(--accent-soft-text)] border-[var(--accent-primary)]"
+                : "bg-[var(--bg-surface-elevated)] text-[var(--text-primary)] border-[var(--border-subtle)] hover:border-[var(--accent-primary)]"
+            }`}
+          >
+            <Play className="w-3 h-3 fill-current shrink-0" />
+            <span>Demo</span>
+          </button>
+
           {/* Prominent Global Dyslexia Mode Toggle */}
           <button
             type="button"
@@ -88,6 +119,7 @@ export function TopAccessibilityBar() {
           <div className="relative" ref={menuRef}>
             <button
               type="button"
+              data-demo="theme-button"
               onClick={() => setMenuOpen((o) => !o)}
               aria-expanded={menuOpen}
               aria-haspopup="menu"
@@ -115,6 +147,7 @@ export function TopAccessibilityBar() {
                     <button
                       key={opt.id}
                       type="button"
+                      data-demo={`theme-${opt.id}`}
                       role="menuitemradio"
                       aria-checked={selected}
                       onClick={() => {

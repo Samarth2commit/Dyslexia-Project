@@ -131,6 +131,7 @@ export function TopicVideoPlayer({
             return (
               <div
                 key={vid.id}
+                data-demo="youtube-embed"
                 className="rounded-3xl border border-[#E5E7EB] bg-white overflow-hidden shadow-[0_4px_16px_rgba(0,0,0,0.03)]"
               >
                 <div className="aspect-video w-full bg-[#111827]">

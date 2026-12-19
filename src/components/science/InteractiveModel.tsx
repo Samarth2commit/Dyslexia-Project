@@ -1454,6 +1454,7 @@ export function InteractiveModel({
       {/* Interactive Simulation */}
       <div
         id="interactive-simulation-box"
+        data-demo="interactive-model"
         className="rounded-3xl bg-white border border-[#F0E8E0] p-5 shadow-[0_4px_20px_rgba(0,0,0,0.03)] space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">

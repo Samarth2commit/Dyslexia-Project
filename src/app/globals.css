@@ -1,6 +1,5 @@
 @import "tailwindcss";
 
-:root,
 html[data-theme="paper"] {
   --bg-app: #F3F1EC;
   --bg-surface: #FAF9F6;
@@ -27,6 +26,7 @@ html[data-theme="paper"] {
   --glass-border: var(--border-subtle);
 }
 
+:root,
 html[data-theme="sage"] {
   --bg-app: #E8EFEA;
   --bg-surface: #F3F7F4;

@@ -127,7 +127,7 @@ Return ONLY valid JSON:
     {{"heading": "Short Clear Heading", "text": "2-3 short, dyslexia-friendly sentences with simple words.", "analogy": "One everyday Indian student analogy."}}
   ],
   "key_terms": [
-    {{"term": "Key Term", "definition": "Simple 1-sentence meaning."}}
+    {{"term": "Tier-2 Academic or Directional Word (avoid repeating the chapter title itself)", "definition": "Simple 1-sentence meaning in context."}}
   ],
   "revision_summary": [
     "Point 1",

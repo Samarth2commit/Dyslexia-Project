@@ -51,3 +51,4 @@ backend/data/
 next-env.d.ts
 
 backend/storage/
+scripts/demo-video/output/

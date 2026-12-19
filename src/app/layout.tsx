@@ -10,6 +10,10 @@ import { CompanionProvider } from "@/components/companion/CompanionProvider";
 import { ThemeAndAccessibilityProvider } from "@/components/providers/ThemeAndAccessibilityProvider";
 import { AppShell } from "@/components/layout/AppShell";
 import { NetworkStatusBanner } from "@/components/layout/NetworkStatusBanner";
+import { DemoProvider } from "@/context/DemoContext";
+import { DemoTourOverlay } from "@/components/DemoTourOverlay";
+import { AutoDemoProvider } from "@/context/AutoDemoContext";
+import { AutoDemoOverlay } from "@/components/AutoDemoOverlay";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -48,13 +52,13 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#F4F2EE",
+  themeColor: "#E8EFEA",
 };
 
 const THEME_INIT_SCRIPT = `
 (function(){try{
   var t = localStorage.getItem("ssc_theme");
-  var mapped = (t==="paper"||t==="sage"||t==="mist"||t==="midnight") ? t : (t==="dark" ? "midnight" : "paper");
+  var mapped = (t==="paper"||t==="sage"||t==="mist"||t==="midnight") ? t : (t==="dark" ? "midnight" : "sage");
   document.documentElement.setAttribute("data-theme", mapped);
   var d = localStorage.getItem("ssc_dyslexia_mode");
   if(d==="off"||d==="on") document.documentElement.setAttribute("data-dyslexia", d);
@@ -67,7 +71,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      data-theme="paper"
+      data-theme="sage"
       data-dyslexia="on"
       data-dyslexia-font="lexend"
       data-scroll-behavior="smooth"
@@ -87,11 +91,17 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <NetworkStatusBanner />
         <ThemeAndAccessibilityProvider>
           <Suspense fallback={children}>
-            <AppShell>
-              <div id="main-content" tabIndex={-1} className="outline-none">
-                <CompanionProvider>{children}</CompanionProvider>
-              </div>
-            </AppShell>
+            <AutoDemoProvider>
+              <DemoProvider>
+                <AppShell>
+                  <div id="main-content" tabIndex={-1} className="outline-none">
+                    <CompanionProvider>{children}</CompanionProvider>
+                  </div>
+                </AppShell>
+                <DemoTourOverlay />
+                <AutoDemoOverlay />
+              </DemoProvider>
+            </AutoDemoProvider>
           </Suspense>
         </ThemeAndAccessibilityProvider>
       </body>

@@ -14,7 +14,7 @@ export function normalizeTheme(raw: unknown): AppTheme {
     return raw;
   }
   if (raw === "dark") return "midnight";
-  return "paper";
+  return "sage";
 }
 
 interface ThemeAndAccessibilityContextValue {
@@ -43,7 +43,7 @@ export function ThemeAndAccessibilityProvider({
 }: {
   children: React.ReactNode;
 }) {
-  const [theme, setTheme] = useState<AppTheme>("paper");
+  const [theme, setTheme] = useState<AppTheme>("sage");
   const [dyslexicMode, setDyslexicMode] = useState<boolean>(true);
   const [dyslexiaFont, setDyslexiaFont] = useState<DyslexiaFontChoice>("lexend");
   const [sidebarExpanded, setSidebarExpanded] = useState<boolean>(false);
