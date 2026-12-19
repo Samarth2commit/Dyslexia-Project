@@ -1,21 +1,64 @@
 import { BACKEND_URL } from "@/lib/textbook-api";
 
+const LONG_ROUTE_PATTERN = /\/(adapt|visuals|companion|tts|mock-exam|rescue|wellbeing|textbook)/;
+
 async function apiFetch<T>(
   path: string,
   options?: RequestInit
 ): Promise<T> {
-  const res = await fetch(`${BACKEND_URL}${path}`, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...(options?.headers ?? {}),
-    },
-  });
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(detail || `API error ${res.status}`);
+  const method = (options?.method ?? "GET").toUpperCase();
+  const timeoutMs = LONG_ROUTE_PATTERN.test(path) ? 45_000 : 15_000;
+  const maxAttempts = method === "GET" ? 2 : 1;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(`${BACKEND_URL}${path}`, {
+        ...options,
+        signal: controller.signal,
+        headers: {
+          "Content-Type": "application/json",
+          ...(options?.headers ?? {}),
+        },
+      });
+      clearTimeout(timer);
+
+      if (
+        method === "GET" &&
+        attempt === 0 &&
+        (res.status === 502 || res.status === 503 || res.status === 504)
+      ) {
+        await new Promise((r) => setTimeout(r, 800));
+        continue;
+      }
+
+      if (!res.ok) {
+        let message = `API error ${res.status}`;
+        try {
+          const errJson = (await res.json()) as { detail?: unknown };
+          if (typeof errJson.detail === "string") message = errJson.detail;
+          else if (errJson.detail) message = JSON.stringify(errJson.detail);
+        } catch {
+          const text = await res.text().catch(() => "");
+          if (text) message = text;
+        }
+        throw new Error(message);
+      }
+      return (await res.json()) as T;
+    } catch (err) {
+      clearTimeout(timer);
+      if (err instanceof Error && err.name === "AbortError") {
+        throw new Error("Request timed out — please try again.");
+      }
+      if (attempt < maxAttempts - 1) {
+        await new Promise((r) => setTimeout(r, 800));
+        continue;
+      }
+      throw err;
+    }
   }
-  return (await res.json()) as T;
+  throw new Error("Unexpected API fetch failure.");
 }
 
 export interface BookPyqItem {

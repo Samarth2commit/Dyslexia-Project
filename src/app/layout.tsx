@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import {
   Plus_Jakarta_Sans,
@@ -9,6 +9,7 @@ import "./globals.css";
 import { CompanionProvider } from "@/components/companion/CompanionProvider";
 import { ThemeAndAccessibilityProvider } from "@/components/providers/ThemeAndAccessibilityProvider";
 import { AppShell } from "@/components/layout/AppShell";
+import { NetworkStatusBanner } from "@/components/layout/NetworkStatusBanner";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -32,9 +33,22 @@ const atkinson = Atkinson_Hyperlegible({
 });
 
 export const metadata: Metadata = {
-  title: "Balbharati SSC | 10th Standard E-Learning Platform",
+  title: {
+    default: "Balbharati SSC | 10th Standard E-Learning Platform",
+    template: "%s | Balbharati SSC",
+  },
   description:
     "Calm, dyslexia-friendly e-learning dashboard and study space tailored for 10th Standard Maharashtra State Board (SSC / Balbharati) students.",
+  openGraph: {
+    title: "Balbharati SSC | Dyslexia-Friendly 10th Standard Learning Platform",
+    description:
+      "Adaptive notes, Sparky AI textbook companion, one-shot lectures, Board PYQs, and calm study tools for 10th SSC students.",
+    type: "website",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#EFE4D4",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -48,10 +62,19 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${plusJakartaSans.variable} ${lexend.variable} ${atkinson.variable} h-full antialiased`}
     >
       <body className="min-h-full">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-full focus:bg-[#C84B24] focus:px-4 focus:py-2.5 focus:text-xs focus:font-extrabold focus:text-white focus:shadow-lg"
+        >
+          Skip to main content
+        </a>
+        <NetworkStatusBanner />
         <ThemeAndAccessibilityProvider>
           <Suspense fallback={children}>
             <AppShell>
-              <CompanionProvider>{children}</CompanionProvider>
+              <div id="main-content" tabIndex={-1} className="outline-none">
+                <CompanionProvider>{children}</CompanionProvider>
+              </div>
             </AppShell>
           </Suspense>
         </ThemeAndAccessibilityProvider>
