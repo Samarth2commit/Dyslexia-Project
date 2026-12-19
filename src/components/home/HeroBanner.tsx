@@ -2,44 +2,63 @@
 
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
+import { useDemoTour } from "@/context/DemoContext";
 
 interface HeroBannerProps {
   algebraProgress: number;
+  nextLesson?: {
+    title: string;
+    subjectLabel: string;
+    timeSlot: string;
+    href: string;
+    progressPct: number;
+  };
 }
 
-export function HeroBanner({ algebraProgress }: HeroBannerProps) {
+export function HeroBanner({ algebraProgress, nextLesson }: HeroBannerProps) {
+  const demo = useDemoTour();
+  const highlightHero = Boolean(demo?.isActive && demo.currentStep === 1);
+  const title = nextLesson?.title ?? "Linear Equations in Two Variables";
+  const subjectLabel = nextLesson?.subjectLabel ?? "Algebra (Part 1)";
+  const timeSlot = nextLesson?.timeSlot ?? "9:00 AM - 10:00 AM";
+  const href = nextLesson?.href ?? "/study/algebra/alg-1";
+  const progressPct = nextLesson?.progressPct ?? algebraProgress;
   return (
     <div className="space-y-3.5">
       <section
+        id="hero-up-next-card"
+        data-demo="hero-card"
         aria-label="Up next study session"
-        className="hero-banner-surface relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#F7DEC0] via-[#F2CCA4] to-[#ECB88A] p-6 sm:p-7 shadow-[0_4px_20px_rgba(0,0,0,0.04)] border border-[#E2BA90]/60"
+        className={`hero-banner-surface relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#F7DEC0] via-[#F2CCA4] to-[#ECB88A] p-6 sm:p-7 shadow-[0_4px_20px_rgba(0,0,0,0.04)] border border-[#E2BA90]/60 transition-all ${
+          highlightHero ? "ring-2 ring-[var(--accent-primary)] ring-offset-2" : ""
+        }`}
       >
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
           <div className="flex-1 max-w-xl space-y-4">
             {/* Status Badge + Time */}
             <div className="flex flex-wrap items-center gap-2.5 text-sm font-medium text-[var(--text-secondary)]">
-              <span className="inline-flex items-center rounded-full bg-[#E6F8E8] px-3 py-1 text-xs font-bold tracking-wide text-[#237A4B]">
+              <span className="inline-flex items-center rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-bold tracking-wide text-[var(--accent-soft-text)]">
                 UP NEXT
               </span>
               <span className="font-medium text-[var(--text-primary)]">
-                9:00 AM - 10:00 AM
+                {timeSlot}
               </span>
             </div>
 
             {/* Headline */}
             <h2 className="text-2xl sm:text-[28px] font-bold tracking-tight text-[var(--text-primary)] leading-[1.25]">
-              Linear Equations in Two Variables
+              {title}
             </h2>
 
             {/* Subject Badge + Visual Progress Bar */}
             <div className="flex flex-wrap items-center gap-3">
               <span className="inline-flex items-center rounded-full bg-[var(--bg-surface-elevated)] px-3.5 py-1.5 text-xs font-bold text-[var(--text-primary)] border border-[var(--border-subtle)]">
-                Algebra (Part 1)
+                {subjectLabel}
               </span>
-              <div className="flex-1 min-w-[160px] max-w-xs flex items-center gap-2.5">
+              <div data-demo="hero-progress" className="flex-1 min-w-[160px] max-w-xs flex items-center gap-2.5">
                 <div
                   role="progressbar"
-                  aria-valuenow={algebraProgress}
+                  aria-valuenow={progressPct}
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-label="Chapter progress"
@@ -47,11 +66,11 @@ export function HeroBanner({ algebraProgress }: HeroBannerProps) {
                 >
                   <div
                     className="h-full rounded-full bg-[var(--accent-primary)] transition-all duration-300"
-                    style={{ width: `${Math.max(4, algebraProgress)}%` }}
+                    style={{ width: `${Math.max(4, progressPct)}%` }}
                   />
                 </div>
                 <span className="inline-flex items-center rounded-full bg-[var(--bg-surface-elevated)] px-2.5 py-0.5 text-xs font-extrabold text-[var(--text-primary)] border border-[var(--border-subtle)]">
-                  {algebraProgress}%
+                  {progressPct}%
                 </span>
               </div>
             </div>
@@ -59,11 +78,12 @@ export function HeroBanner({ algebraProgress }: HeroBannerProps) {
             {/* Primary CTA */}
             <div className="pt-1">
               <Link
-                href="/study?subject=algebra"
-                className="group inline-flex items-center gap-3 rounded-full bg-[var(--accent-primary)] pl-5 pr-2 py-2 text-sm font-semibold text-white shadow-[0_6px_16px_rgba(200,75,36,0.35)] transition-all duration-200 ease-out hover:opacity-95"
+                href={href}
+                data-demo="hero-start-studying"
+                className="group inline-flex items-center gap-3 rounded-full bg-[var(--accent-primary)] pl-5 pr-2 py-2 text-sm font-semibold text-white shadow-sm transition-all duration-200 ease-out hover:opacity-95"
               >
                 <span>Start studying</span>
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#9E3B1B] transition-transform duration-200 group-hover:translate-x-0.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[var(--accent-text)] transition-transform duration-200 group-hover:translate-x-0.5">
                   <ChevronRight className="h-4 w-4" strokeWidth={2.5} />
                 </span>
               </Link>

@@ -9,7 +9,9 @@ import {
   type BackendPlannerTask,
 } from "@/lib/platform-api";
 import { HeroBanner } from "@/components/home/HeroBanner";
+import { StatCards } from "@/components/home/StatCards";
 import { LessonsToday } from "@/components/home/LessonsToday";
+import { getChapterRoute } from "@/lib/chapterStudyBuilder";
 import { CalendarSchedulePanel } from "@/components/home/CalendarSchedulePanel";
 import { StudentProfileCard } from "@/components/home/StudentProfileCard";
 
@@ -23,6 +25,12 @@ export default function HomePage() {
   const [algebraProgress, setAlgebraProgress] = useState<number | null>(null);
   const [streakDays, setStreakDays] = useState<number>(4);
   const [tasksToday, setTasksToday] = useState<BackendPlannerTask[]>([]);
+  const [statCounts, setStatCounts] = useState({
+    dueToday: 0,
+    chaptersToRevise: 0,
+    freeSlots: 0,
+    activeSubjects: 6,
+  });
 
   useEffect(() => {
     let active = true;
@@ -31,6 +39,12 @@ export default function HomePage() {
         if (!active) return;
         setStreakDays(summary.stats.streak_days || 1);
         setTasksToday(summary.tasks_today || []);
+        setStatCounts({
+          dueToday: (summary.tasks_today?.length || 0) + (summary.upcoming_deadlines?.length || 0),
+          chaptersToRevise: summary.stats.completed_chapters_count || 0,
+          freeSlots: summary.recent_focus_minutes || 0,
+          activeSubjects: summary.stats.books_ready || 6,
+        });
       })
       .catch(() => {});
 
@@ -46,6 +60,18 @@ export default function HomePage() {
       active = false;
     };
   }, []);
+
+  const resolvedProgress = algebraProgress ?? localAlgebraProgress;
+  const firstTask = tasksToday.find((t) => !t.completed) ?? tasksToday[0];
+  const nextLesson = firstTask
+    ? {
+        title: firstTask.title,
+        subjectLabel: (firstTask.subject_id || "Algebra").toUpperCase(),
+        timeSlot: `${firstTask.start_time} (${firstTask.duration_minutes} min)`,
+        href: getChapterRoute(firstTask.subject_id || "algebra", firstTask.chapter_id || "alg-1"),
+        progressPct: resolvedProgress,
+      }
+    : undefined;
 
   return (
     <main className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
@@ -63,7 +89,9 @@ export default function HomePage() {
             <StudentProfileCard streakDays={streakDays} />
           </header>
 
-          <HeroBanner algebraProgress={algebraProgress ?? localAlgebraProgress} />
+          <HeroBanner algebraProgress={resolvedProgress} nextLesson={nextLesson} />
+
+          <StatCards stats={statCounts} />
 
           <LessonsToday tasksToday={tasksToday} />
         </div>

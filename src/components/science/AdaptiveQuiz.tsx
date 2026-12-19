@@ -13,6 +13,7 @@ import {
   QuizQuestion,
   ScienceTopic,
   TRICKY_WORDS,
+  type TrickyWord,
 } from "@/data/science1-data";
 import { useSparkyCompanion } from "@/components/companion/CompanionProvider";
 
@@ -28,6 +29,7 @@ interface AdaptiveQuizProps {
   ) => void;
   onReviseTopic: (topicId: string, trickyWords: string[]) => void;
   onActiveStateChange?: (isActive: boolean) => void;
+  extraTrickyWords?: Record<string, TrickyWord>;
 }
 
 export function AdaptiveQuiz({
@@ -37,7 +39,9 @@ export function AdaptiveQuiz({
   onSaveResult,
   onReviseTopic,
   onActiveStateChange,
+  extraTrickyWords,
 }: AdaptiveQuizProps) {
+  const mergedTrickyWords = { ...TRICKY_WORDS, ...extraTrickyWords };
   const sparky = useSparkyCompanion();
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [submitted, setSubmitted] = useState(false);
@@ -200,7 +204,7 @@ export function AdaptiveQuiz({
                           <p className="mt-1 text-xs font-semibold text-[#92400E]">
                             Key words:{" "}
                             {q.trickyWords
-                              .map((k) => TRICKY_WORDS[k]?.word || k)
+                              .map((k) => mergedTrickyWords[k]?.word || k)
                               .join(", ")}
                           </p>
                         )}

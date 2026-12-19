@@ -82,6 +82,21 @@ export function StudyCompanionDrawer({
   const [slowWaitHint, setSlowWaitHint] = useState(false);
 
   useEffect(() => {
+    const handleDemoPrefill = (e: Event) => {
+      const detail = (e as CustomEvent<{ prompt?: string; autoSend?: boolean }>).detail;
+      if (detail?.prompt && !detail.autoSend) {
+        setInput(detail.prompt);
+      } else if (detail?.autoSend) {
+        setInput("");
+      }
+    };
+    window.addEventListener("demo:open-sparky", handleDemoPrefill);
+    return () => {
+      window.removeEventListener("demo:open-sparky", handleDemoPrefill);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!isLoading) {
       const t = window.setTimeout(() => setSlowWaitHint(false), 0);
       return () => window.clearTimeout(t);
@@ -239,12 +254,12 @@ export function StudyCompanionDrawer({
 
           <div className="flex items-center gap-1.5 shrink-0">
             <Link
-              href="/wellbeing"
+              href="/calendar"
               onClick={onClose}
-              title="Open Study Heatmap & Progress"
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FEF3C7] border border-[#F59E0B]/40 text-[11px] font-bold text-[#92400E] hover:opacity-90"
+              title="Open Topic Mastery Heatmap"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] text-[11px] font-bold text-[var(--text-primary)] hover:border-[var(--accent-primary)] transition-colors"
             >
-              <Flame className="w-3 h-3 text-[#EA580C]" />
+              <Flame className="w-3 h-3 text-[var(--accent-text)]" />
               <span>Heatmap</span>
             </Link>
             <button
@@ -275,6 +290,7 @@ export function StudyCompanionDrawer({
               type="button"
               onClick={onClose}
               aria-label="Close Sparky Companion"
+              data-demo="sparky-close"
               className="w-8 h-8 rounded-full bg-[var(--surface-soft)] hover:opacity-80 flex items-center justify-center text-[var(--foreground)]"
             >
               <X className="w-4 h-4" />
@@ -377,7 +393,10 @@ export function StudyCompanionDrawer({
                   </span>
                 )}
 
-                <div className="text-[14px] font-medium text-[#111827] leading-[1.8] tracking-[0.015em] whitespace-pre-line">
+                <div
+                  data-demo="sparky-reply"
+                  className="text-[14px] font-medium text-[#111827] leading-[1.8] tracking-[0.015em] whitespace-pre-line"
+                >
                   {renderInlineTricky(msg.content)}
                 </div>
 
@@ -536,6 +555,7 @@ export function StudyCompanionDrawer({
             }}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask any doubt or tap the mic..."
+            data-demo="sparky-input"
             aria-label="Ask Sparky a question"
             className="flex-1 rounded-full border border-[#E5E7EB] bg-[#FFFDF9] px-4 py-2.5 text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#FF8C69]"
           />
@@ -544,6 +564,7 @@ export function StudyCompanionDrawer({
             type="submit"
             disabled={isLoading || !input.trim()}
             aria-label="Send question"
+            data-demo="sparky-send"
             className="w-10 h-10 shrink-0 rounded-full bg-[#111827] text-white flex items-center justify-center hover:bg-[#374151] disabled:opacity-45"
           >
             <Send className="w-4 h-4" />

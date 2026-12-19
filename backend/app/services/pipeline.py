@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gc
 import threading
 from typing import Optional
 
@@ -231,3 +232,5 @@ def run_processing_pipeline(book_id: str, req: ProcessRequest) -> None:
             glossary_count=glossary_count,
         )
     )
+    del pages
+    gc.collect()

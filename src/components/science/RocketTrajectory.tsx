@@ -139,6 +139,7 @@ export function RocketTrajectory({
                 <button
                   key={topic.id}
                   type="button"
+                  data-demo={idx === 0 ? "rocket-stop-1" : undefined}
                   onClick={() => onSelectTopic(topic)}
                   className={`w-full text-left rounded-2xl border p-4 transition-all duration-200 flex items-center justify-between gap-4 ${
                     isActive

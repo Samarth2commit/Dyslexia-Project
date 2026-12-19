@@ -41,6 +41,7 @@ class CompanionAskRequest(BaseModel):
     mode: Literal["simple", "in_depth"] = "simple"
     chat_history: list[ChatHistoryItem] = Field(default_factory=list)
     student_id: str = "default"
+    wellbeing_mood: Optional[str] = None
 
 
 class FormulaBlock(BaseModel):
@@ -108,6 +109,14 @@ def ask_companion(request: Request, req: CompanionAskRequest) -> CompanionAskRes
             top_k=5,
             chapter_number=chapter_filter,
         )
+        # Strict subject isolation: if chapter-scoped search yields nothing, retry within the SAME book_id only
+        if not hits and chapter_filter is not None:
+            hits = query_similar_chunks(
+                book_id=req.book_id,
+                query=expanded_query,
+                top_k=5,
+                chapter_number=None,
+            )
         for h in hits:
             h["book_label"] = req.book_id
         retrieved = hits
@@ -123,13 +132,8 @@ def ask_companion(request: Request, req: CompanionAskRequest) -> CompanionAskRes
     ]
 
     if not retrieved or not settings.GEMINI_API_KEY:
-        top_excerpt = (
-            retrieved[0]["content"][:360].strip()
-            if retrieved
-            else "I am ready to help! This question can also be answered using the built-in Balbharati notes."
-        )
         return CompanionAskResponse(
-            answer=top_excerpt,
+            answer="I can only answer questions grounded in your Maharashtra 10th SSC textbook, and I don't have live AI access right now. Please try again in a few seconds!",
             analogy="Think of it step by step—each small idea builds on the previous one.",
             mascot_mood="encouraging",
             citations=citations,
@@ -155,9 +159,14 @@ def ask_companion(request: Request, req: CompanionAskRequest) -> CompanionAskRes
         else "FULL DEPTH MODE: Give the complete Balbharati textbook explanation including laws, derivations, formulas, SI units, and SSC Board marking points."
     )
 
+    mood_note = ""
+    if req.wellbeing_mood in ("rough", "low"):
+        mood_note = "\nSUPPORTIVE TONE OVERRIDE: The student is having a low-energy or rough day. Be extra warm, reassuring, keep steps tiny (1-2 short sentences each), and avoid overwhelming them."
+
     prompt = f"""You are Sparky, a kind, patient, encouraging older-friend AI study companion for a 10th Standard Maharashtra State Board (SSC / Balbharati) student.
-Answer STRICTLY using the retrieved Balbharati textbook chunks below. Never hallucinate facts not in the chunks. If the answer isn't in the chunks, warmly say so and connect it back to what IS in the chapter.
-{mode_instruction}
+Answer STRICTLY using the retrieved Balbharati textbook chunks below (Subject: {req.book_id}). Never hallucinate facts not in the chunks, and never mix in unrelated subjects.
+If the student's question is completely outside the 10th SSC syllabus or unrelated to the retrieved chunks (for example, sports, movies, or another unrelated subject), set "in_syllabus": false and politely say you can only help with their 10th SSC textbook topics.
+{mode_instruction}{mood_note}
 
 RECENT CHAT:
 {history_text}
@@ -170,6 +179,7 @@ STUDENT QUESTION:
 
 Return ONLY valid JSON:
 {{
+  "in_syllabus": true,
   "answer": "clear dyslexia-friendly answer citing page numbers naturally",
   "analogy": "one simple everyday analogy tailored to an Indian 10th-grade student",
   "formula_block": {{"equation": "optional formula or empty", "meaning": "symbol legend"}} or null,
@@ -180,13 +190,14 @@ Return ONLY valid JSON:
     try:
         raw = _call_gemini_text(prompt, delay_seconds=1.5, response_mime_type="application/json")
         parsed = _extract_json_object(raw)
+        in_syllabus = parsed.get("in_syllabus", True) is not False
         fb = parsed.get("formula_block")
         formula_obj = (
             FormulaBlock(
                 equation=str(fb.get("equation", "")),
                 meaning=str(fb.get("meaning", "")),
             )
-            if isinstance(fb, dict) and fb.get("equation")
+            if in_syllabus and isinstance(fb, dict) and fb.get("equation")
             else None
         )
         mood = parsed.get("mascot_mood", "explaining")
@@ -195,10 +206,10 @@ Return ONLY valid JSON:
 
         resp = CompanionAskResponse(
             answer=str(parsed.get("answer", "")),
-            analogy=str(parsed.get("analogy", "")),
+            analogy=str(parsed.get("analogy", "")) if in_syllabus else "",
             formula_block=formula_obj,
             mascot_mood=mood,
-            citations=citations,
+            citations=citations if in_syllabus else [],
             follow_up_questions=[
                 str(q) for q in parsed.get("follow_up_questions", [])[:3]
             ]
@@ -211,8 +222,8 @@ Return ONLY valid JSON:
         )
     except (RateLimitPausedError, Exception):
         resp = CompanionAskResponse(
-            answer=retrieved[0]["content"][:400].strip(),
-            analogy="Rate limit cooldown — showing the closest Balbharati textbook passage directly.",
+            answer="I'm pausing briefly due to AI rate limits, and I can only answer from your Maharashtra SSC textbook. Please try asking again in a few seconds!",
+            analogy="Take a calm breath—let's revisit this concept together in a moment.",
             mascot_mood="encouraging",
             citations=citations,
             follow_up_questions=[

@@ -484,7 +484,7 @@ export async function fetchChapterVisuals(
 // Settings
 export interface BackendUserSettings {
   student_id: string;
-  theme: "warm" | "dark";
+  theme: "paper" | "sage" | "mist" | "midnight" | "warm" | "dark";
   dyslexic_mode: boolean;
   dyslexia_font: "lexend" | "atkinson";
   letter_spacing: number;
@@ -504,5 +504,32 @@ export async function updateBackendSettings(
   return apiFetch("/api/settings", {
     method: "PUT",
     body: JSON.stringify(patch),
+  });
+}
+
+// On-Demand Glossary Lookup
+export interface GlossaryLookupResponse {
+  word: string;
+  syllables: string;
+  phonetic: string;
+  ipa: string;
+  part_of_speech: string;
+  grammar_hint: string;
+  general_meaning: string;
+  context_meaning: string;
+  visual_cue: string;
+  cached?: boolean;
+  fallback?: boolean;
+}
+
+export async function lookupBackendGlossaryWord(payload: {
+  word: string;
+  sentence: string;
+  chapter_title: string;
+  subject: string;
+}): Promise<GlossaryLookupResponse> {
+  return apiFetch("/api/glossary/lookup", {
+    method: "POST",
+    body: JSON.stringify(payload),
   });
 }

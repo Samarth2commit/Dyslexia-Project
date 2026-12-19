@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gc
 import json
 import logging
 import time
@@ -50,13 +51,17 @@ def index_chunks(book_id: str, chunks: list[TextChunk]) -> int:
         )
 
     client = _get_supabase_client()
+    supabase_ok = False
     if client is not None:
         batch_size = 25
+        all_batches_ok = True
         for i in range(0, len(records), batch_size):
             batch = records[i : i + batch_size]
+            batch_ok = False
             for attempt in range(3):
                 try:
                     client.table("textbook_chunks").upsert(batch, on_conflict="id").execute()
+                    batch_ok = True
                     break
                 except Exception as exc:
                     if attempt == 2:
@@ -69,12 +74,19 @@ def index_chunks(book_id: str, chunks: list[TextChunk]) -> int:
                         )
                     else:
                         time.sleep(0.5 * (attempt + 1))
+            if not batch_ok:
+                all_batches_ok = False
+        supabase_ok = all_batches_ok
 
-    # Always write local JSON vector cache as reliable fallback
-    _vector_file(book_id).write_text(
-        json.dumps(records, ensure_ascii=False), encoding="utf-8"
-    )
-    return len(records)
+    # Only write local JSON vector cache when Supabase is unavailable or upsert failed
+    if not supabase_ok:
+        _vector_file(book_id).write_text(
+            json.dumps(records, ensure_ascii=False), encoding="utf-8"
+        )
+    count = len(records)
+    del records, embeddings
+    gc.collect()
+    return count
 
 
 def query_similar_chunks(
@@ -99,7 +111,10 @@ def query_similar_chunks(
                 },
             ).execute()
             if res.data:
-                return list(res.data)
+                return [
+                    r for r in res.data
+                    if not r.get("book_id") or r.get("book_id") == book_id
+                ]
         except Exception:
             pass
 
@@ -110,6 +125,8 @@ def query_similar_chunks(
     records = json.loads(vfile.read_text(encoding="utf-8"))
     scored: list[dict[str, Any]] = []
     for rec in records:
+        if rec.get("book_id") and rec.get("book_id") != book_id:
+            continue
         if chapter_number is not None and rec.get("chapter_number") != chapter_number:
             continue
         emb = rec.get("embedding")

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext } from "react";
+import React, { createContext, useContext, useEffect } from "react";
 import { useCompanion } from "@/hooks/useCompanion";
 import { FloatingCompanionWidget } from "@/components/companion/FloatingCompanionWidget";
 import { StudyCompanionDrawer } from "@/components/companion/StudyCompanionDrawer";
@@ -24,6 +24,35 @@ export function CompanionProvider({
   children: React.ReactNode;
 }) {
   const companion = useCompanion();
+
+  useEffect(() => {
+    const handleOpen = (e: Event) => {
+      const detail = (e as CustomEvent<{ prompt?: string; autoSend?: boolean }>).detail;
+      if (detail?.autoSend && detail.prompt) {
+        companion.openWithPrompt(detail.prompt, "thinking");
+      } else {
+        companion.setIsOpen(true);
+      }
+    };
+    const handleClose = () => {
+      companion.setIsOpen(false);
+    };
+    const handleAsk = (e: Event) => {
+      const detail = (e as CustomEvent<{ prompt?: string }>).detail;
+      const q = detail?.prompt?.trim();
+      if (q) {
+        companion.openWithPrompt(q, "thinking");
+      }
+    };
+    window.addEventListener("demo:open-sparky", handleOpen);
+    window.addEventListener("demo:close-sparky", handleClose);
+    window.addEventListener("demo:sparky-ask", handleAsk);
+    return () => {
+      window.removeEventListener("demo:open-sparky", handleOpen);
+      window.removeEventListener("demo:close-sparky", handleClose);
+      window.removeEventListener("demo:sparky-ask", handleAsk);
+    };
+  }, [companion]);
 
   return (
     <CompanionReactContext.Provider

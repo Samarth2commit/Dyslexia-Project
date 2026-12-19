@@ -57,6 +57,7 @@ export function Sidebar() {
         <Link
           key={item.href}
           href={item.href}
+          data-demo={`nav-${item.href === "/" ? "home" : item.href.replace(/^\//, "")}`}
           onClick={onNavigate}
           aria-label={item.label}
           aria-current={isActive ? "page" : undefined}

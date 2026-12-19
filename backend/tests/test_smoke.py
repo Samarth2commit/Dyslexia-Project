@@ -182,3 +182,46 @@ def test_reject_invalid_non_pdf_upload() -> None:
         data={"subject_name": "Fake PDF Test"},
     )
     assert fake_pdf.status_code == 400
+
+
+def test_reject_oversized_pdf_upload() -> None:
+    oversized = b"%PDF-1.4\n" + (b"A" * (5 * 1024 * 1024 + 128))
+    res = client.post(
+        "/api/textbook/upload",
+        files={"file": ("oversized.pdf", oversized, "application/pdf")},
+        data={"subject_name": "Oversized Test"},
+    )
+    assert res.status_code == 413
+
+
+def test_glossary_lookup() -> None:
+    res = client.post(
+        "/api/glossary/lookup",
+        json={
+            "word": "attracted",
+            "sentence": "Newton concluded Earth attracted the apple towards itself.",
+            "chapter_title": "Gravitation",
+            "subject": "Science and Technology Part 1",
+        },
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["word"].lower() == "attracted"
+    assert data["syllables"]
+    assert data["phonetic"]
+    assert data["part_of_speech"]
+    assert data["general_meaning"]
+    assert data["context_meaning"]
+
+    # Second call should hit cache
+    res_cached = client.post(
+        "/api/glossary/lookup",
+        json={
+            "word": "attracted",
+            "sentence": "Newton concluded Earth attracted the apple towards itself.",
+            "chapter_title": "Gravitation",
+            "subject": "Science and Technology Part 1",
+        },
+    )
+    assert res_cached.status_code == 200
+    assert res_cached.json()["cached"] is True

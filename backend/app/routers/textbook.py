@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gc
 import re
 import uuid
 from pathlib import Path
@@ -37,13 +38,20 @@ from app.services.vector_store import index_chunks, query_similar_chunks
 router = APIRouter(prefix="/api/textbook", tags=["textbook"])
 
 
-MAX_PDF_BYTES = 15 * 1024 * 1024  # 15 MB safety limit
+MAX_PDF_BYTES = 5 * 1024 * 1024  # 5 MB safety limit for Render 512 MB RAM tier
 MAX_PDF_PAGES = 60
+MAX_INDEXED_BOOKS = 15
 
 
 def _slugify(value: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
     return slug[:36] or "book"
+
+
+def _sanitize_filename(filename: str) -> str:
+    base = Path(filename).name
+    cleaned = re.sub(r"[^a-zA-Z0-9._-]+", "_", base).strip("._")
+    return cleaned[:80] or "upload.pdf"
 
 
 def _infer_document_context(pages: list[Any], provided_grade: str, provided_board: str) -> tuple[str, str]:
@@ -83,24 +91,47 @@ async def upload_textbook(
 ) -> UploadResponse:
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF files are supported.")
+    safe_filename = _sanitize_filename(file.filename)
 
-    content = await file.read()
-    if len(content) == 0:
-        raise HTTPException(status_code=400, detail="Uploaded PDF file is empty.")
-    if len(content) > MAX_PDF_BYTES:
-        raise HTTPException(
-            status_code=413,
-            detail="PDF exceeds the 15 MB safety limit. Please upload a smaller or split PDF.",
-        )
-    if not content.startswith(b"%PDF-"):
+    existing_books = list_book_records()
+    if len(existing_books) >= MAX_INDEXED_BOOKS:
         raise HTTPException(
             status_code=400,
-            detail="Invalid PDF header. File does not appear to be a valid PDF document.",
+            detail=f"Maximum indexed PDF limit ({MAX_INDEXED_BOOKS}) reached. Please delete an unused textbook first.",
         )
+
+    buffer = bytearray()
+    total_bytes = 0
+    first_chunk = True
+    while True:
+        chunk = await file.read(65536)
+        if not chunk:
+            break
+        if first_chunk:
+            first_chunk = False
+            if not chunk.startswith(b"%PDF-"):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Invalid PDF header. File does not appear to be a valid PDF document.",
+                )
+        total_bytes += len(chunk)
+        if total_bytes > MAX_PDF_BYTES:
+            del buffer
+            gc.collect()
+            raise HTTPException(
+                status_code=413,
+                detail="PDF exceeds the 5 MB limit for free-tier processing. Please upload a smaller or split PDF.",
+            )
+        buffer.extend(chunk)
+
+    if total_bytes == 0:
+        raise HTTPException(status_code=400, detail="Uploaded PDF file is empty.")
 
     book_id = f"{_slugify(subject_name)}-{uuid.uuid4().hex[:6]}"
     dest_path: Path = settings.UPLOADS_DIR / f"{book_id}.pdf"
-    dest_path.write_bytes(content)
+    dest_path.write_bytes(bytes(buffer))
+    del buffer
+    gc.collect()
 
     try:
         pages = extract_pdf_pages(dest_path)
@@ -131,6 +162,7 @@ async def upload_textbook(
     record: dict[str, Any] = {
         "book_id": book_id,
         "subject_name": subject_name.strip(),
+        "source_filename": safe_filename,
         "grade": inferred_grade,
         "board": inferred_board,
         "doc_type": doc_type.strip(),

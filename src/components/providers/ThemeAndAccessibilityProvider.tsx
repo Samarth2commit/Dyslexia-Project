@@ -6,8 +6,16 @@ import {
   updateBackendSettings,
 } from "@/lib/platform-api";
 
-export type AppTheme = "warm" | "dark";
+export type AppTheme = "paper" | "sage" | "mist" | "midnight";
 export type DyslexiaFontChoice = "lexend" | "atkinson";
+
+export function normalizeTheme(raw: unknown): AppTheme {
+  if (raw === "paper" || raw === "sage" || raw === "mist" || raw === "midnight") {
+    return raw;
+  }
+  if (raw === "dark") return "midnight";
+  return "sage";
+}
 
 interface ThemeAndAccessibilityContextValue {
   theme: AppTheme;
@@ -35,7 +43,7 @@ export function ThemeAndAccessibilityProvider({
 }: {
   children: React.ReactNode;
 }) {
-  const [theme, setTheme] = useState<AppTheme>("warm");
+  const [theme, setTheme] = useState<AppTheme>("sage");
   const [dyslexicMode, setDyslexicMode] = useState<boolean>(true);
   const [dyslexiaFont, setDyslexiaFont] = useState<DyslexiaFontChoice>("lexend");
   const [sidebarExpanded, setSidebarExpanded] = useState<boolean>(false);
@@ -46,8 +54,8 @@ export function ThemeAndAccessibilityProvider({
   // Hydrate saved preferences once on mount (backend first, localStorage fallback)
   useEffect(() => {
     try {
-      const savedTheme = window.localStorage.getItem("ssc_theme") as AppTheme | null;
-      if (savedTheme === "warm" || savedTheme === "dark") setTheme(savedTheme);
+      const savedTheme = window.localStorage.getItem("ssc_theme");
+      if (savedTheme) setTheme(normalizeTheme(savedTheme));
 
       const savedDys = window.localStorage.getItem("ssc_dyslexia_mode");
       if (savedDys === "off") setDyslexicMode(false);
@@ -64,7 +72,7 @@ export function ThemeAndAccessibilityProvider({
 
     fetchBackendSettings()
       .then((s) => {
-        if (s.theme === "warm" || s.theme === "dark") setTheme(s.theme);
+        if (s.theme) setTheme(normalizeTheme(s.theme));
         if (typeof s.dyslexic_mode === "boolean") setDyslexicMode(s.dyslexic_mode);
         if (s.dyslexia_font === "lexend" || s.dyslexia_font === "atkinson") {
           setDyslexiaFont(s.dyslexia_font);
@@ -108,7 +116,7 @@ export function ThemeAndAccessibilityProvider({
       value={{
         theme,
         setTheme,
-        toggleTheme: () => setTheme((t) => (t === "warm" ? "dark" : "warm")),
+        toggleTheme: () => setTheme((t) => (t === "midnight" ? "paper" : "midnight")),
         dyslexicMode,
         setDyslexicMode,
         toggleDyslexicMode: () => setDyslexicMode((d) => !d),

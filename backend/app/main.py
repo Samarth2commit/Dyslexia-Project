@@ -18,6 +18,7 @@ from app.routers import (
     companion,
     dashboard,
     focus,
+    glossary,
     mock_exam,
     planner,
     progress,
@@ -35,11 +36,26 @@ logger = logging.getLogger(__name__)
 START_TIME = time.monotonic()
 
 
+def _seed_if_needed() -> None:
+    try:
+        from app.services.supabase_client import get_supabase_client
+
+        client = get_supabase_client()
+        if client is not None:
+            res = client.table("textbooks").select("book_id", count="exact").execute()
+            if (res.count or len(res.data or [])) >= 6:
+                logger.info("Skipping startup seeding: %s books already in Supabase.", res.count)
+                return
+    except Exception as exc:
+        logger.warning("Startup book count check failed (%s); falling back to seed_all_core_books.", exc)
+    seed_all_core_books()
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     validate_startup_env()
     # Seed any unindexed core SSC PDFs in a background thread so startup is instant
-    threading.Thread(target=seed_all_core_books, daemon=True).start()
+    threading.Thread(target=_seed_if_needed, daemon=True).start()
     yield
 
 
@@ -117,6 +133,7 @@ app.include_router(subjects.router)
 app.include_router(tts.router)
 app.include_router(study.router)
 app.include_router(settings_router.router)
+app.include_router(glossary.router)
 
 
 @app.get("/health")

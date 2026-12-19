@@ -27,34 +27,39 @@ import {
 type MoodLevel = "rough" | "low" | "okay" | "good" | "great";
 type StudyLoad = "Light" | "Some" | "Heavy";
 
-const MOOD_OPTIONS: { id: MoodLevel; label: string; tip: string; bg: string }[] = [
+const MOOD_OPTIONS: { id: MoodLevel; label: string; hint: string; tip: string; bg: string }[] = [
   {
     id: "rough",
     label: "Rough",
+    hint: "Exhausted or overwhelmed",
     tip: "Take a 10-minute gentle review or use a Grace Day. Resting protects your energy.",
     bg: "#F9C5C8",
   },
   {
     id: "low",
     label: "Low",
+    hint: "Tired, need tiny steps",
     tip: "Try 1 short 15-minute topic with Read-Aloud audio on—no pressure.",
     bg: "#FBE4D8",
   },
   {
     id: "okay",
     label: "Okay",
+    hint: "Steady, calm pace",
     tip: "A steady 25-minute block with a 5-minute break fits today nicely.",
     bg: "#F5ECD7",
   },
   {
     id: "good",
     label: "Good",
+    hint: "Focused & ready",
     tip: "Great headspace for 1–2 concepts and a quick practice example.",
     bg: "#D6F3EE",
   },
   {
     id: "great",
     label: "Great",
+    hint: "Energized & confident",
     tip: "You're feeling energized—try a full chapter step + quick quiz!",
     bg: "#DCEEFB",
   },
@@ -118,6 +123,15 @@ export function WellbeingMirror() {
     try {
       localNote = window.localStorage.getItem(JOURNAL_STORAGE_KEY) || "";
       if (localNote) setJournalText(localNote);
+    } catch {
+      // ignore
+    }
+
+    try {
+      const savedMood = window.localStorage.getItem("ssc_wellbeing_mood") as MoodLevel | null;
+      if (savedMood && ["rough", "low", "okay", "good", "great"].includes(savedMood)) {
+        setMood(savedMood);
+      }
     } catch {
       // ignore
     }
@@ -245,60 +259,75 @@ export function WellbeingMirror() {
   return (
     <div className="space-y-6">
       {/* Sparky Mascot Supportive Banner tied to Streak & Mood */}
-      <section className="rounded-3xl bg-gradient-to-r from-[#E6F8F5] via-[#F2FBF8] to-[#FFF2EC] border border-[#DCE8E3] p-5 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+      <section className="rounded-3xl bg-[var(--bg-hero)] border border-[var(--border-subtle)] p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <MascotAvatar
             mood={mood === "great" || mood === "good" ? "celebrating" : "encouraging"}
             size={62}
           />
           <div className="space-y-0.5">
-            <p className="text-xs font-extrabold uppercase tracking-wider text-[#2F6B4F]">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-[var(--accent-text)]">
               Sparky&apos;s Calm Check · {streak.currentStreak}-Day Streak
             </p>
-            <h2 className="text-base sm:text-lg font-extrabold text-[#111827]">
+            <h2 className="text-base sm:text-lg font-extrabold text-[var(--text-primary)]">
               {streak.currentStreak >= 3
                 ? `Amazing consistency! ${streak.currentStreak} calm days in a row.`
                 : mood === "rough" || mood === "low"
                 ? "Heavy day? One tiny 10-minute step is more than enough today."
                 : "You're doing great—keep your pace gentle and steady."}
             </h2>
-            <p className="text-xs text-[#4B5563]">
+            <p className="text-xs text-[var(--text-secondary)]">
               {graceDays} Streak Freeze{graceDays === 1 ? "" : "s"} ready · Zero guilt if you need rest.
             </p>
           </div>
         </div>
       </section>
 
-      {/* Top Row: Energy Check-In + Streak Grace */}
+      {/* Top Row: Energy Check-In (Primary Focal Point) + Streak Grace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <section className="lg:col-span-7 rounded-3xl bg-white border border-[#F0E8E0] p-6 shadow-[0_4px_20px_rgba(0,0,0,0.03)] space-y-5">
+        <section className="lg:col-span-7 rounded-3xl bg-[var(--bg-surface-elevated)] border-2 border-[var(--border-subtle)] p-6 shadow-sm space-y-5">
           <div>
-            <p className="text-xs font-extrabold uppercase tracking-wider text-[#FF8C69]">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-[var(--accent-text)]">
               Daily Check-In
             </p>
-            <h2 className="text-lg sm:text-xl font-bold text-[#111827] mt-0.5">
+            <h2 className="text-lg sm:text-xl font-bold text-[var(--text-primary)] mt-0.5">
               How is your energy feeling today?
             </h2>
           </div>
 
           <div className="flex flex-wrap gap-2">
-            {MOOD_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setMood(opt.id)}
-                style={{
-                  backgroundColor: mood === opt.id ? opt.bg : "#FAF8F5",
-                }}
-                className={`wellbeing-pill-dark-safe rounded-full px-4 py-2 text-xs sm:text-sm font-bold border transition-all ${
-                  mood === opt.id
-                    ? "border-[#111827] text-[#111827] shadow-xs"
-                    : "border-[#E5E7EB] text-[#4B5563] hover:bg-[#FFF8F2]"
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
+            {MOOD_OPTIONS.map((opt) => {
+              const active = mood === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  title={opt.hint}
+                  aria-pressed={active}
+                  onClick={() => {
+                    setMood(opt.id);
+                    try {
+                      window.localStorage.setItem("ssc_wellbeing_mood", opt.id);
+                      window.dispatchEvent(new Event("ssc-wellbeing-mood-change"));
+                    } catch {}
+                  }}
+                  className={`rounded-2xl px-3.5 py-2 text-left border transition-all ${
+                    active
+                      ? "bg-[var(--accent-primary)] text-[var(--accent-on-primary)] border-[var(--accent-primary)] shadow-xs"
+                      : "bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]/50"
+                  }`}
+                >
+                  <span className="block text-xs sm:text-sm font-bold">{opt.label}</span>
+                  <span
+                    className={`block text-[10px] font-medium ${
+                      active ? "opacity-90" : "text-[var(--text-secondary)]"
+                    }`}
+                  >
+                    {opt.hint}
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
           <div>
@@ -331,41 +360,54 @@ export function WellbeingMirror() {
             <p className="text-sm text-[#374151] leading-[1.6]">
               {selectedMoodObj.tip}
             </p>
-            {studyLoad === "Heavy" && (
-              <Link
-                href="/rescue"
-                className="inline-flex items-center gap-1 text-xs font-bold text-[#D95D39] hover:underline pt-1"
-              >
-                Switch to 10-min Fast-Track Rescue Plan <ArrowUpRight className="w-3.5 h-3.5" />
-              </Link>
+            {(studyLoad === "Heavy" || mood === "rough" || mood === "low") && (
+              <div className="mt-2 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-3 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[var(--text-primary)]">
+                  Need a lighter pace? Switch to a 10-min Rescue Plan or 15-min Gentle Focus.
+                </span>
+                <div className="flex items-center gap-2">
+                  <Link
+                    href="/rescue"
+                    className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-primary)] px-3 py-1 text-xs font-bold text-[var(--accent-on-primary)]"
+                  >
+                    Rescue Plan <ArrowUpRight className="w-3.5 h-3.5" />
+                  </Link>
+                  <Link
+                    href="/focus"
+                    className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] px-3 py-1 text-xs font-bold text-[var(--text-primary)]"
+                  >
+                    15m Focus
+                  </Link>
+                </div>
+              </div>
             )}
           </div>
         </section>
 
         {/* Streak & Day Freeze Card */}
-        <section className="lg:col-span-5 rounded-3xl bg-white border border-[#F0E8E0] p-6 shadow-[0_4px_20px_rgba(0,0,0,0.03)] flex flex-col justify-between gap-4">
+        <section className="lg:col-span-5 rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-6 flex flex-col justify-between gap-4">
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFE5CC] px-3 py-1 text-xs font-bold text-[#9A3412]">
-                <Flame className="w-3.5 h-3.5" />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] px-3 py-1 text-xs font-bold text-[var(--text-secondary)]">
+                <Flame className="w-3.5 h-3.5 text-[var(--accent-text)]" />
                 {streak.currentStreak}-Day Streak
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#DCEEFB] px-3 py-1 text-xs font-bold text-[#1E4E79]">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] px-3 py-1 text-xs font-bold text-[var(--text-secondary)]">
                 <Snowflake className="w-3.5 h-3.5" />
                 {graceDays} Grace Days Left
               </span>
             </div>
 
-            <h2 className="text-lg font-bold text-[#111827]">
+            <h2 className="text-lg font-bold text-[var(--text-primary)]">
               Streak Freeze &amp; Gentle Pace
             </h2>
-            <p className="text-sm text-[#4B5563] leading-[1.6]">
+            <p className="text-sm text-[var(--text-secondary)] leading-[1.6]">
               Having a tired or busy day? Use a Grace Day to pause pressure
               without losing your hard-earned rhythm.
             </p>
 
             {graceUsedBanner && (
-              <div className="rounded-2xl bg-[#D6F3EE] p-3 text-xs font-bold text-[#0F766E]">
+              <div className="rounded-2xl bg-[var(--accent-soft)] border border-[var(--border-subtle)] p-3 text-xs font-bold text-[var(--accent-soft-text)]">
                 Grace Day activated! Rest well—your streak is safe.
               </div>
             )}
@@ -376,14 +418,14 @@ export function WellbeingMirror() {
               type="button"
               disabled={graceDays <= 0}
               onClick={handleUseGraceDay}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-[#111827] px-4 py-2.5 text-xs font-bold text-white disabled:opacity-45 hover:bg-[#374151]"
+              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-transparent border border-[var(--border-subtle)] px-4 py-2.5 text-xs font-bold text-[var(--text-primary)] disabled:opacity-45 hover:bg-[var(--bg-surface-elevated)]"
             >
               <ShieldCheck className="w-4 h-4" />
               Use 1 Grace Day
             </button>
             <Link
               href="/focus"
-              className="inline-flex items-center justify-center gap-1 rounded-full bg-[#FFF2EC] px-4 py-2.5 text-xs font-bold text-[#D95D39] hover:bg-[#FFE3D6]"
+              className="inline-flex items-center justify-center gap-1 rounded-full bg-transparent border border-[var(--border-subtle)] px-4 py-2.5 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-elevated)]"
             >
               10m Calm Focus →
             </Link>
@@ -393,31 +435,31 @@ export function WellbeingMirror() {
 
       {/* Middle Row: 1-Minute Breathing Reset + Milestones */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <section className="lg:col-span-5 rounded-3xl bg-white border border-[#F0E8E0] p-6 shadow-[0_4px_20px_rgba(0,0,0,0.03)] text-center space-y-4">
+        <section className="lg:col-span-5 rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-6 text-center space-y-4">
           <div className="flex items-center justify-between text-left">
             <div>
-              <p className="text-xs font-extrabold uppercase tracking-wider text-[#1F6A40]">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-[var(--text-secondary)]">
                 1-Minute Reset
               </p>
-              <h2 className="text-base font-bold text-[#111827]">
+              <h2 className="text-base font-bold text-[var(--text-primary)]">
                 Guided Breathing Circle
               </h2>
             </div>
-            <Wind className="w-5 h-5 text-[#74C9BC]" />
+            <Wind className="w-5 h-5 text-[var(--text-secondary)]" />
           </div>
 
           <div className="py-4 flex flex-col items-center justify-center gap-3">
             <div
-              className={`pastel-surface-dark-safe w-32 h-32 rounded-full flex flex-col items-center justify-center border-4 transition-all duration-1000 ${
+              className={`w-32 h-32 rounded-full flex flex-col items-center justify-center border-4 transition-transform duration-1000 ${
                 breathingActive
-                  ? "scale-110 bg-[#D6F3EE] border-[#74C9BC]"
+                  ? "scale-110 bg-[var(--accent-soft)] border-[var(--accent-primary)]"
                   : "scale-100 bg-[var(--bg-surface-elevated)] border-[var(--border-subtle)]"
               }`}
             >
-              <span className="text-2xl font-extrabold text-[#111827] tabular-nums">
+              <span className="text-2xl font-extrabold text-[var(--text-primary)] tabular-nums">
                 {breathSeconds}s
               </span>
-              <span className="text-[11px] font-bold text-[#374151] mt-0.5">
+              <span className="text-[11px] font-bold text-[var(--text-secondary)] mt-0.5">
                 {breathingActive ? breathPhase : "Ready"}
               </span>
             </div>
@@ -432,20 +474,20 @@ export function WellbeingMirror() {
                   setBreathingActive(true);
                 }
               }}
-              className="rounded-full bg-[#FF8C69] px-5 py-2 text-xs font-bold text-white hover:bg-[#F57C57]"
+              className="rounded-full bg-transparent border border-[var(--border-subtle)] px-5 py-2 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-elevated)]"
             >
               {breathingActive ? "Pause Breathing" : "Start 1-Min Calm Breath"}
             </button>
           </div>
         </section>
 
-        <section className="lg:col-span-7 rounded-3xl bg-white border border-[#F0E8E0] p-6 shadow-[0_4px_20px_rgba(0,0,0,0.03)] space-y-4">
+        <section className="lg:col-span-7 rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-6 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-[#111827] flex items-center gap-2">
-              <Award className="w-4 h-4 text-[#FF8C69]" />
+            <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+              <Award className="w-4 h-4 text-[var(--text-secondary)]" />
               Calm Growth Badges
             </h2>
-            <span className="text-xs font-semibold text-[#6B7280]">
+            <span className="text-xs font-semibold text-[var(--text-secondary)]">
               Private to you — no leaderboards
             </span>
           </div>
@@ -454,20 +496,23 @@ export function WellbeingMirror() {
             {milestones.map((m) => (
               <div
                 key={m.title}
-                style={{ backgroundColor: m.unlocked ? m.bg : "#FAF8F5" }}
-                className={`pastel-surface-dark-safe rounded-2xl p-4 border transition-opacity ${
-                  m.unlocked
-                    ? "border-black/5"
-                    : "border-[#E5E7EB] opacity-60"
+                className={`rounded-2xl bg-[var(--bg-surface-elevated)] p-4 border border-[var(--border-subtle)] transition-opacity ${
+                  m.unlocked ? "opacity-100" : "opacity-60"
                 }`}
               >
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-bold text-[#111827]">{m.title}</p>
-                  <span className="text-[11px] font-bold text-[#374151]">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-bold text-[var(--text-primary)]">{m.title}</p>
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                      m.unlocked
+                        ? "bg-[var(--accent-soft)] text-[var(--accent-soft-text)]"
+                        : "text-[var(--text-secondary)]"
+                    }`}
+                  >
                     {m.unlocked ? "Unlocked ✓" : "Locked"}
                   </span>
                 </div>
-                <p className="text-xs text-[#4B5563] mt-1">{m.desc}</p>
+                <p className="text-xs text-[var(--text-secondary)] mt-1">{m.desc}</p>
               </div>
             ))}
           </div>

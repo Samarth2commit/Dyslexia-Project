@@ -57,46 +57,93 @@ const STAT_CARDS: StatCardConfig[] = [
   },
 ];
 
-export function StatCards() {
+interface LiveStatCounts {
+  dueToday: number;
+  chaptersToRevise: number;
+  freeSlots: number;
+  activeSubjects: number;
+}
+
+export function StatCards({ stats }: { stats?: LiveStatCounts }) {
+  const cards: StatCardConfig[] = [
+    {
+      id: "due-today",
+      href: "/calendar",
+      value: stats?.dueToday ?? 0,
+      label: "Tasks & deadlines due",
+      actionHint: "Open Calendar",
+      bgColor: "",
+      iconColor: "",
+      icon: AlertTriangle,
+    },
+    {
+      id: "to-revise",
+      href: "/rescue",
+      value: stats?.chaptersToRevise ?? 0,
+      label: "Chapters completed",
+      actionHint: "Rescue Plan",
+      bgColor: "",
+      iconColor: "",
+      icon: FileCheck2,
+    },
+    {
+      id: "free-slots",
+      href: "/focus",
+      value: stats?.freeSlots ?? 0,
+      label: "Focus mins today",
+      actionHint: "Start Focus",
+      bgColor: "",
+      iconColor: "",
+      icon: Clock,
+    },
+    {
+      id: "active-subjects",
+      href: "/study",
+      value: stats?.activeSubjects ?? 6,
+      label: "Books ready",
+      actionHint: "Browse Subjects",
+      bgColor: "",
+      iconColor: "",
+      icon: CalendarDays,
+    },
+  ];
+
   return (
     <section
       aria-label="Daily study overview"
-      className="grid grid-cols-2 lg:grid-cols-4 gap-4"
+      className="grid grid-cols-2 lg:grid-cols-4 gap-3.5"
     >
-      {STAT_CARDS.map((card) => {
+      {cards.map((card) => {
         const Icon = card.icon;
         return (
           <Link
             key={card.id}
             href={card.href}
-            style={{ backgroundColor: card.bgColor }}
-            className="group relative overflow-hidden rounded-3xl p-5 min-h-[152px] flex flex-col justify-between border border-black/5 shadow-[0_4px_18px_rgba(0,0,0,0.04)] transition-all duration-200 ease-out hover:-translate-y-1 hover:shadow-[0_8px_24px_rgba(0,0,0,0.08)]"
+            className="group relative overflow-hidden rounded-3xl bg-[var(--bg-surface)] p-4 sm:p-5 min-h-[124px] flex flex-col justify-between border border-[var(--border-subtle)] shadow-xs transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-[var(--accent-primary)]/50"
           >
             <div className="relative z-10 flex items-start justify-between gap-2">
-              <p className="text-3xl font-extrabold tracking-tight text-[#1F1B18] leading-none">
+              <p className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)] leading-none">
                 {card.value}
               </p>
-              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/55 text-[#1F1B18] opacity-75 group-hover:opacity-100 transition-opacity">
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] text-[var(--text-secondary)] group-hover:text-[var(--text-primary)] transition-colors">
                 <ArrowUpRight className="w-3.5 h-3.5" />
               </span>
             </div>
 
-            <div className="relative z-10 space-y-0.5 max-w-[82%]">
-              <p className="text-sm font-bold text-[#1F1B18] leading-[1.35]">
+            <div className="relative z-10 space-y-0.5">
+              <p className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-[1.35]">
                 {card.label}
               </p>
-              <p className="text-xs font-semibold text-[#3D352E]/80">
+              <p className="text-[11px] font-semibold text-[var(--text-secondary)]">
                 {card.actionHint} →
               </p>
             </div>
 
-            {/* Decorative bottom-right icon */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -bottom-2 -right-2 flex h-16 w-16 items-center justify-center rounded-2xl opacity-75 group-hover:scale-105 transition-transform"
-              style={{ color: card.iconColor }}
+              className="pointer-events-none absolute -bottom-2 -right-2 flex h-14 w-14 items-center justify-center rounded-2xl text-[var(--text-secondary)] opacity-15 group-hover:scale-105 transition-transform"
             >
-              <Icon className="h-13 w-13" strokeWidth={1.75} />
+              <Icon className="h-10 w-10" strokeWidth={1.75} />
             </div>
           </Link>
         );

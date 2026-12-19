@@ -3,6 +3,7 @@ import type { ScheduleBlock } from "@/types/planner";
 export type LearningSource =
   | "study_tab"
   | "science_1"
+  | "science_2"
   | "planner_block"
   | "manual";
 

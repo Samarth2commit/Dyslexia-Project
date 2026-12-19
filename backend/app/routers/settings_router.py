@@ -12,7 +12,7 @@ router = APIRouter(prefix="/api/settings", tags=["settings"])
 
 DEFAULT_SETTINGS: dict[str, Any] = {
     "student_id": "default",
-    "theme": "warm",
+    "theme": "sage",
     "dyslexic_mode": True,
     "dyslexia_font": "lexend",
     "letter_spacing": 0.04,

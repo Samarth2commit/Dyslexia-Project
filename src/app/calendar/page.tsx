@@ -233,7 +233,7 @@ function CalendarHubContent() {
             <button
               type="button"
               onClick={() => setSelectedDate(todayKey)}
-              className="rounded-full bg-[#FFF2EC] px-3 py-1 text-xs font-bold text-[#D95D39] hover:bg-[#FFE3D6]"
+              className="rounded-full bg-transparent border border-[var(--border-subtle)] px-3 py-1 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-elevated)]"
             >
               Today
             </button>
@@ -243,7 +243,7 @@ function CalendarHubContent() {
           <button
             type="button"
             onClick={() => setDeadlineModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#FF8C69] px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-[0_4px_14px_rgba(255,140,105,0.3)] hover:bg-[#F57C57]"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-primary)] px-4 py-2 text-xs sm:text-sm font-bold text-[var(--accent-on-primary)] shadow-xs hover:opacity-95"
           >
             <CalendarPlus className="w-4 h-4" />
             <span>Add Deadline</span>
@@ -252,7 +252,7 @@ function CalendarHubContent() {
           <button
             type="button"
             onClick={() => setSetupOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-white border border-[#F0E8E0] px-4 py-2 text-xs sm:text-sm font-bold text-[#111827] hover:bg-[#FFF8F2]"
+            className="inline-flex items-center gap-1.5 rounded-full bg-transparent border border-[var(--border-subtle)] px-4 py-2 text-xs sm:text-sm font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-elevated)]"
           >
             <SlidersHorizontal className="w-4 h-4" />
             <span>Customize Routine</span>

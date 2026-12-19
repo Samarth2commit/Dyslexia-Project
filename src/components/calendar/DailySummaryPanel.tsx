@@ -25,6 +25,7 @@ interface DailySummaryPanelProps {
 
 const SOURCE_LABELS: Record<LearningSource, string> = {
   science_1: "Science 1",
+  science_2: "Science 2",
   study_tab: "Study Tab",
   planner_block: "Planner Block",
   manual: "Manual Log",

@@ -74,11 +74,7 @@ export function LessonsToday({ tasksToday = [] }: { tasksToday?: BackendPlannerT
 
             <div className="mt-5 flex items-center justify-between gap-2">
               <span
-                style={{
-                  backgroundColor: lesson.subjectBadgeBg,
-                  color: lesson.subjectBadgeText,
-                }}
-                className="subject-pill-dark-safe inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold tracking-wide"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-bold tracking-wide text-[var(--accent-soft-text)]"
               >
                 <SubjectMiniIcon subjectId={lesson.subjectId} />
                 {lesson.subjectLabel}

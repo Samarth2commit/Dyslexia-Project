@@ -1,14 +1,16 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { ArrowRight, BookOpen, Search, Volume2, X } from "lucide-react";
+import { ArrowRight, BookOpen, Search, Star, Volume2, X } from "lucide-react";
 import { TRICKY_WORDS, type ScienceChapter, type TrickyWord } from "@/data/science1-data";
+import { useSavedTrickyWords } from "@/hooks/useSavedTrickyWords";
 
 interface GlossaryDrawerProps {
   open: boolean;
   onClose: () => void;
   chapter: ScienceChapter;
   onJumpToTopic: (topicId: string, wordKey: string) => void;
+  extraTrickyWords?: Record<string, TrickyWord>;
 }
 
 interface GlossaryEntry {
@@ -21,8 +23,15 @@ export function GlossaryDrawer({
   onClose,
   chapter,
   onJumpToTopic,
+  extraTrickyWords,
 }: GlossaryDrawerProps) {
   const [query, setQuery] = useState("");
+  const [drawerTab, setDrawerTab] = useState<"chapter" | "saved">("chapter");
+  const { savedWords, toggleSaveWord } = useSavedTrickyWords();
+  const mergedTrickyWords = useMemo(
+    () => ({ ...TRICKY_WORDS, ...extraTrickyWords }),
+    [extraTrickyWords]
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -52,7 +61,7 @@ export function GlossaryDrawer({
       const tokenRegex = /\[\[([a-zA-Z0-9_-]+)(?:\|[^\]]+)?\]\]/g;
       for (const match of combined.matchAll(tokenRegex)) {
         const key = match[1];
-        const word = TRICKY_WORDS[key];
+        const word = mergedTrickyWords[key];
         if (!word) continue;
         const existing = map.get(key);
         const topicRef = { id: topic.id, number: topic.number, title: topic.title };
@@ -69,7 +78,7 @@ export function GlossaryDrawer({
     return Array.from(map.values()).sort((a, b) =>
       a.word.word.localeCompare(b.word.word)
     );
-  }, [chapter]);
+  }, [chapter, mergedTrickyWords]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -103,51 +112,132 @@ export function GlossaryDrawer({
       aria-label={`Chapter ${chapter.number} Glossary`}
     >
       <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
-      <aside className="relative z-10 w-full max-w-lg bg-[#FFF8F2] h-[100dvh] overscroll-y-contain pb-[env(safe-area-inset-bottom)] shadow-2xl border-l border-[#E5E7EB] flex flex-col">
+      <aside className="relative z-10 w-full max-w-lg bg-[var(--bg-app)] text-[var(--text-primary)] h-[100dvh] overscroll-y-contain pb-[env(safe-area-inset-bottom)] shadow-2xl border-l border-[var(--border-subtle)] flex flex-col">
         {/* Header */}
-        <div className="p-6 bg-white border-b border-[#E5E7EB] flex items-start justify-between gap-4">
+        <div className="p-6 bg-[var(--bg-surface-elevated)] border-b border-[var(--border-subtle)] flex items-start justify-between gap-4">
           <div>
-            <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#9A3412]">
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-[var(--accent-text)]">
               Interactive Chapter Glossary
             </p>
-            <h2 className="text-xl font-bold text-[#111827] mt-1">
+            <h2 className="text-xl font-bold text-[var(--text-primary)] mt-1">
               Ch {chapter.number}: {chapter.title}
             </h2>
-            <p className="text-[13px] text-[#6B7280] mt-0.5">
-              {entries.length} tricky science terms indexed with plain meanings & jump links
+            <p className="text-[13px] text-[var(--text-secondary)] mt-0.5">
+              {entries.length} chapter words • {savedWords.length} saved
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close glossary"
-            className="w-9 h-9 rounded-full bg-[#F3F4F6] hover:bg-[#E5E7EB] flex items-center justify-center text-[#374151] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8C69]"
+            className="w-9 h-9 rounded-full bg-[var(--bg-surface)] hover:opacity-80 flex items-center justify-center text-[var(--text-primary)] transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Search */}
-        <div className="px-6 py-4 bg-white/80 border-b border-[#E5E7EB]">
+        {/* Tabs + Search */}
+        <div className="px-6 py-3 bg-[var(--bg-surface)] border-b border-[var(--border-subtle)] space-y-3">
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setDrawerTab("chapter")}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                drawerTab === "chapter"
+                  ? "bg-[var(--accent-primary)] text-[var(--accent-on-primary)]"
+                  : "bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] text-[var(--text-secondary)]"
+              }`}
+            >
+              Chapter ({entries.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setDrawerTab("saved")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                drawerTab === "saved"
+                  ? "bg-[var(--accent-primary)] text-[var(--accent-on-primary)]"
+                  : "bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] text-[var(--text-secondary)]"
+              }`}
+            >
+              <Star className="w-3.5 h-3.5" />
+              <span>My Tricky Words ({savedWords.length})</span>
+            </button>
+          </div>
           <div className="relative">
             <Search
-              className="w-4 h-4 text-[#6B7280] absolute left-3.5 top-1/2 -translate-y-1/2"
+              className="w-4 h-4 text-[var(--text-secondary)] absolute left-3.5 top-1/2 -translate-y-1/2"
               aria-hidden="true"
             />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search science word or plain meaning..."
+              placeholder="Search word or plain meaning..."
               aria-label="Search chapter glossary"
-              className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-[#E5E7EB] bg-white text-[14px] text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#FF8C69]"
+              className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
             />
           </div>
         </div>
 
         {/* Entries */}
         <div className="flex-1 overflow-y-auto p-6 space-y-4">
-          {filtered.length === 0 ? (
+          {drawerTab === "saved" ? (
+            savedWords.length === 0 ? (
+              <div className="text-center py-12 text-[var(--text-secondary)]">
+                <Star className="w-8 h-8 mx-auto mb-2 opacity-60" aria-hidden="true" />
+                <p className="text-[14px] font-semibold">No saved words yet.</p>
+                <p className="text-xs mt-1">Tap any word and click &ldquo;Save to My Tricky Words&rdquo;.</p>
+              </div>
+            ) : (
+              savedWords
+                .filter(
+                  (w) =>
+                    !query.trim() ||
+                    w.word.toLowerCase().includes(query.toLowerCase()) ||
+                    (w.context_meaning || w.plainMeaning).toLowerCase().includes(query.toLowerCase())
+                )
+                .map((word) => (
+                  <div
+                    key={word.key || word.word}
+                    className="rounded-2xl bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] p-4 space-y-2"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h3 className="text-[16px] font-bold text-[var(--text-primary)]">
+                          {word.visual_cue ? `${word.visual_cue} ` : ""}
+                          {word.word}
+                        </h3>
+                        <p className="text-[13px] font-semibold text-[var(--accent-text)]">
+                          {word.syllables || word.word} • /{word.phonetic}/
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => speakWord(word)}
+                          aria-label={`Pronounce ${word.word}`}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-soft-text)] text-[12px] font-bold"
+                        >
+                          <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          Listen
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleSaveWord(word)}
+                          aria-label={`Remove ${word.word} from saved`}
+                          className="px-2.5 py-1.5 rounded-full border border-[var(--border-subtle)] text-[11px] font-bold text-[var(--text-secondary)]"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                    <p className="text-[13px] text-[var(--text-primary)] leading-[1.6]">
+                      {word.context_meaning || word.plainMeaning}
+                    </p>
+                  </div>
+                ))
+            )
+          ) : filtered.length === 0 ? (
             <div className="text-center py-12 text-[#6B7280]">
               <BookOpen className="w-8 h-8 mx-auto mb-2 text-[#9CA3AF]" aria-hidden="true" />
               <p className="text-[14px] font-semibold">No matching glossary terms found.</p>

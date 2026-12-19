@@ -1,4 +1,6 @@
 import { SCIENCE1_CHAPTERS, TRICKY_WORDS } from "@/data/science1-data";
+import { getSubjectChapters, SSC_SUBJECTS } from "@/data/ssc-syllabus";
+import { buildChapterForStaticSubject } from "@/lib/chapterStudyBuilder";
 import type {
   Citation,
   CompanionContext,
@@ -40,16 +42,31 @@ export function buildOfflineCompanionAnswer(
     .split(/\s+/)
     .filter((w) => w.length >= 3);
 
-  // Score topics from SCIENCE1_CHAPTERS, prioritizing the active chapter/topic
+  // Route non-science-1 subjects to their own SSC chapters so Science 1 never leaks into Algebra/etc.
+  const activeBookId = context.bookId || "science-1";
+  let sourceChapters = SCIENCE1_CHAPTERS;
+  if (activeBookId !== "science-1") {
+    const subj = SSC_SUBJECTS.find((s) => s.id === activeBookId);
+    if (subj) {
+      const built = getSubjectChapters(subj)
+        .map((c) => buildChapterForStaticSubject(activeBookId, c.id))
+        .filter((c): c is NonNullable<typeof c> => c !== null);
+      if (built.length > 0) {
+        sourceChapters = built;
+      }
+    }
+  }
+
+  // Score topics from the active subject ONLY, prioritizing the active chapter/topic
   let bestChapter =
-    SCIENCE1_CHAPTERS.find((c) => c.number === context.chapterNumber) ??
-    SCIENCE1_CHAPTERS[0];
+    sourceChapters.find((c) => c.number === context.chapterNumber) ??
+    sourceChapters[0];
   let bestTopic =
     bestChapter.topics.find((t) => t.id === context.topicId) ??
     bestChapter.topics[0];
   let bestScore = -1;
 
-  for (const chap of SCIENCE1_CHAPTERS) {
+  for (const chap of sourceChapters) {
     for (const topic of chap.topics) {
       const haystack = `${chap.title} ${topic.title} ${topic.summary} ${topic.blocks
         .map((b) => `${b.heading ?? ""} ${b.text} ${b.analogy}`)

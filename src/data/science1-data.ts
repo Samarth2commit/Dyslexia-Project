@@ -1,7 +1,14 @@
 export interface TrickyWord {
   key: string;
   word: string;
+  syllables?: string;
   phonetic: string;
+  ipa?: string;
+  part_of_speech?: string;
+  grammar_hint?: string;
+  general_meaning?: string;
+  context_meaning?: string;
+  visual_cue?: string;
   plainMeaning: string;
   mentalPicture: string;
   pronunciationHint: string;
@@ -83,7 +90,17 @@ export type DiagramType =
   | "convex-ray-diagram"
   | "eye-defects"
   | "reactivity-series"
-  | "froth-floatation";
+  | "froth-floatation"
+  | "math-step-flow"
+  | "algebra-linear-graph"
+  | "algebra-quadratic-parabola"
+  | "algebra-ap-jumps"
+  | "algebra-probability-spinner"
+  | "central-dogma"
+  | "cellular-respiration-atp"
+  | "green-energy-solar"
+  | "food-chain-trophic"
+  | "disaster-management-cycle";
 
 export type SimulationType =
   | "gravity-calculator"
@@ -94,7 +111,17 @@ export type SimulationType =
   | "heat-phase-slider"
   | "tir-angle-slider"
   | "lens-object-slider"
-  | "ore-separation-sim";
+  | "ore-separation-sim"
+  | "math-formula-explorer"
+  | "algebra-linear-sim"
+  | "algebra-quadratic-sim"
+  | "algebra-ap-sim"
+  | "algebra-probability-sim"
+  | "science2-codon-sim"
+  | "science2-atp-sim"
+  | "science2-solar-sim"
+  | "science2-trophic-sim"
+  | "science2-disaster-sim";
 
 export interface ScienceTopic {
   id: string;
@@ -164,6 +191,186 @@ export interface ScienceChapter {
 }
 
 export const TRICKY_WORDS: Record<string, TrickyWord> = {
+  vertically: {
+    key: "vertically",
+    word: "vertically",
+    syllables: "ver · ti · cal · ly",
+    phonetic: "VER-tih-kuh-lee",
+    ipa: "/ˈvɜː.tɪ.kəl.i/",
+    part_of_speech: "Adverb",
+    grammar_hint: "Describes HOW or in what direction an object moves.",
+    general_meaning: "Going straight up and down, like a standing pole.",
+    context_meaning: "In Gravitation: falling straight down toward Earth's centre.",
+    visual_cue: "↕️",
+    plainMeaning: "Going straight up and down, toward Earth's centre.",
+    mentalPicture: "A plumb line or chalk falling straight down to the floor.",
+    pronunciationHint: "VER-tih-kuh-lee",
+  },
+  phenomenon: {
+    key: "phenomenon",
+    word: "phenomenon",
+    syllables: "phe · nom · e · non",
+    phonetic: "fih-NOM-uh-non",
+    ipa: "/fɪˈnɒm.ɪ.nən/",
+    part_of_speech: "Noun",
+    grammar_hint: "Names an observable natural event or fact.",
+    general_meaning: "Something interesting that happens in nature and can be studied.",
+    context_meaning: "In Gravitation: the natural pull that drops apples and guides planets.",
+    visual_cue: "✨",
+    plainMeaning: "An observable natural event that science can study.",
+    mentalPicture: "Watching a rainbow form or an apple fall and asking why.",
+    pronunciationHint: "fih-NOM-uh-non",
+  },
+  attractive: {
+    key: "attractive",
+    word: "attractive",
+    syllables: "at · trac · tive",
+    phonetic: "uh-TRAK-tiv",
+    ipa: "/əˈtræk.tɪv/",
+    part_of_speech: "Adjective",
+    grammar_hint: "Describes a force that pulls objects together.",
+    general_meaning: "Pulling things closer instead of pushing them away.",
+    context_meaning: "In Gravitation: Earth always pulls masses inward, never repels them.",
+    visual_cue: "🧲",
+    plainMeaning: "Pulling things closer together rather than pushing apart.",
+    mentalPicture: "Two magnets snapping toward each other across a desk.",
+    pronunciationHint: "uh-TRAK-tiv",
+  },
+  perpendicular: {
+    key: "perpendicular",
+    word: "perpendicular",
+    syllables: "per · pen · dic · u · lar",
+    phonetic: "pur-pun-DIK-yuh-ler",
+    ipa: "/ˌpɜː.pənˈdɪk.jʊ.lər/",
+    part_of_speech: "Adjective",
+    grammar_hint: "Describes the 90° angle between two lines or directions.",
+    general_meaning: "Meeting or crossing at a square 90-degree corner.",
+    context_meaning: "In Gravitation: a tangent meets the radius at 90°, and weight acts at 90° to the ground.",
+    visual_cue: "📐",
+    plainMeaning: "Meeting at an exact 90° right angle.",
+    mentalPicture: "The corner of a notebook page where two edges meet squarely.",
+    pronunciationHint: "pur-pun-DIK-yuh-ler",
+  },
+  tangential: {
+    key: "tangential",
+    word: "tangential",
+    syllables: "tan · gen · tial",
+    phonetic: "tan-JEN-shul",
+    ipa: "/tænˈdʒen.ʃəl/",
+    part_of_speech: "Adjective",
+    grammar_hint: "Describes motion skimming along the outer edge of a curve.",
+    general_meaning: "Moving straight along the edge of a circle at one point.",
+    context_meaning: "In Circular Motion: the straight path a stone takes if the string breaks.",
+    visual_cue: "↗️",
+    plainMeaning: "Directed straight along the edge of a circle.",
+    mentalPicture: "Water drops flying straight off a spinning bicycle tyre.",
+    pronunciationHint: "tan-JEN-shul",
+  },
+  inversely: {
+    key: "inversely",
+    word: "inversely",
+    syllables: "in · verse · ly",
+    phonetic: "in-VURS-lee",
+    ipa: "/ɪnˈvɜːs.li/",
+    part_of_speech: "Adverb",
+    grammar_hint: "Shows an opposite relationship: when one goes up, the other goes down.",
+    general_meaning: "Changing in the opposite direction.",
+    context_meaning: "In Newton's Law: as distance increases, gravitational force drops sharply.",
+    visual_cue: "⚖️",
+    plainMeaning: "Moving in the opposite way: one rises as the other falls.",
+    mentalPicture: "A seesaw — when one side goes up, the other side goes down.",
+    pronunciationHint: "in-VURS-lee",
+  },
+  proportional: {
+    key: "proportional",
+    word: "proportional",
+    syllables: "pro · por · tion · al",
+    phonetic: "pruh-POR-shun-ul",
+    ipa: "/prəˈpɔː.ʃən.əl/",
+    part_of_speech: "Adjective",
+    grammar_hint: "Describes two quantities that scale together in a fixed ratio.",
+    general_meaning: "Growing or shrinking at the same steady rate as something else.",
+    context_meaning: "In Gravitation: doubling mass doubles the gravitational pull.",
+    visual_cue: "📈",
+    plainMeaning: "Changing at a matching steady ratio with another quantity.",
+    mentalPicture: "Buying 2 samosas costs twice as much as 1 samosa.",
+    pronunciationHint: "pruh-POR-shun-ul",
+  },
+  magnitude: {
+    key: "magnitude",
+    word: "magnitude",
+    syllables: "mag · ni · tude",
+    phonetic: "MAG-nih-tood",
+    ipa: "/ˈmæɡ.nɪ.tjuːd/",
+    part_of_speech: "Noun",
+    grammar_hint: "Names the numerical size or strength of a quantity.",
+    general_meaning: "How big or strong something is, as a number.",
+    context_meaning: "In Gravitation: the strength of force (in Newtons) regardless of direction.",
+    visual_cue: "📏",
+    plainMeaning: "The size or numerical strength of a physical quantity.",
+    mentalPicture: "The number on a weighing scale showing how heavy a bag is.",
+    pronunciationHint: "MAG-nih-tood",
+  },
+  velocity: {
+    key: "velocity",
+    word: "velocity",
+    syllables: "ve · loc · i · ty",
+    phonetic: "vuh-LOS-ih-tee",
+    ipa: "/vəˈlɒs.ə.ti/",
+    part_of_speech: "Noun",
+    grammar_hint: "Names speed combined with a specific direction.",
+    general_meaning: "How fast something moves and which way it is going.",
+    context_meaning: "In Gravitation: speed + direction changing continuously during free fall or orbit.",
+    visual_cue: "🚀",
+    plainMeaning: "Speed of an object in a specific direction.",
+    mentalPicture: "A car speedometer (60 km/h) plus a compass arrow pointing North.",
+    pronunciationHint: "vuh-LOS-ih-tee",
+  },
+  uniform: {
+    key: "uniform",
+    word: "uniform",
+    syllables: "u · ni · form",
+    phonetic: "YOO-nih-form",
+    ipa: "/ˈjuː.nɪ.fɔːm/",
+    part_of_speech: "Adjective",
+    grammar_hint: "Describes something that stays steady and unchanging.",
+    general_meaning: "Stayingly the same without sudden jumps or changes.",
+    context_meaning: "In Circular Motion: moving at a constant speed around a circle.",
+    visual_cue: "🔄",
+    plainMeaning: "Steady and unchanged throughout.",
+    mentalPicture: "The tip of a clock's second hand ticking at a steady pace.",
+    pronunciationHint: "YOO-nih-form",
+  },
+  constant: {
+    key: "constant",
+    word: "constant",
+    syllables: "con · stant",
+    phonetic: "KON-stunt",
+    ipa: "/ˈkɒn.stənt/",
+    part_of_speech: "Adjective",
+    grammar_hint: "Describes a value that never changes anywhere.",
+    general_meaning: "Staying fixed at the exact same value all the time.",
+    context_meaning: "In Gravitation: G (6.67 × 10⁻¹¹) stays identical across the entire universe.",
+    visual_cue: "🔒",
+    plainMeaning: "A fixed value that never changes.",
+    mentalPicture: "Your house number stays the same even when you travel.",
+    pronunciationHint: "KON-stunt",
+  },
+  equilibrium: {
+    key: "equilibrium",
+    word: "equilibrium",
+    syllables: "e · qui · lib · ri · um",
+    phonetic: "ee-kwih-LIB-ree-um",
+    ipa: "/ˌiː.kwɪˈlɪb.ri.əm/",
+    part_of_speech: "Noun",
+    grammar_hint: "Names a state where opposing forces balance out.",
+    general_meaning: "A state of perfect balance where nothing tips over.",
+    context_meaning: "When upward normal force balances downward gravitational weight.",
+    visual_cue: "⚖️",
+    plainMeaning: "A balanced state where opposite forces cancel out.",
+    mentalPicture: "A tug-of-war rope staying completely still when both teams pull equally.",
+    pronunciationHint: "ee-kwih-LIB-ree-um",
+  },
   gravitation: {
     key: "gravitation",
     word: "Gravitation",
@@ -491,7 +698,7 @@ export const SCIENCE1_CHAPTERS: ScienceChapter[] = [
           {
             id: "ch1-t1-b1",
             heading: "Discovery of Gravitation (Textbook Page 1)",
-            text: "The phenomenon of [[gravitation]] was discovered by Sir Isaac Newton when he saw an apple fall vertically downward from a tree. He wondered why all apples fall vertically downward and never fly off at an angle or horizontally.",
+            text: "The [[phenomenon]] of gravitation was discovered by Sir Isaac Newton when he saw an apple fall [[vertically]] downward from a tree. He wondered why all apples fall [[vertically]] downward and never fly off at an angle or horizontally.",
             analogy:
               "Whether you drop a chalk piece or a heavy duster, both fall straight down toward the floor — never sideways.",
             callout: {
@@ -503,14 +710,14 @@ export const SCIENCE1_CHAPTERS: ScienceChapter[] = [
           {
             id: "ch1-t1-b2",
             heading: "Direction Towards the Centre of the Earth",
-            text: "Newton concluded that the Earth must be attracting the apple towards itself, and this attractive force is directed towards the centre of the Earth. The direction from the apple to Earth's centre is the vertical direction at that position.",
+            text: "Newton concluded that the Earth must be attracting the apple towards itself, and this [[attractive]] force is directed towards the centre of the Earth. The direction from the apple to Earth's centre is the [[vertically|vertical]] direction at that position.",
             analogy:
               "Imagine a powerful magnet buried at the exact centre of a globe — every pin on the surface is pulled straight inward.",
           },
           {
             id: "ch1-t1-b3",
             heading: "From Apples to the Moon & Planets",
-            text: "Newton reasoned that if [[gravitation]] acts on apples at different heights, it can also act on objects much farther away — like the Moon, other planets, and the Sun. Force is always required to change the speed or direction of motion of an object.",
+            text: "Newton reasoned that if this [[attractive]] pull acts on apples at different heights, it can also act on objects much farther away — like the Moon, other planets, and the Sun. Force is always required to change the [[velocity|speed or direction]] of motion of an object.",
             analogy:
               "The Moon is like a giant apple so high up that Earth's pull keeps bending its path around us instead of letting it fly away.",
           },
