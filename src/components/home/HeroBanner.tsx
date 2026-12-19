@@ -58,10 +58,10 @@ export function HeroBanner({ algebraProgress }: HeroBannerProps) {
             <div className="pt-1">
               <Link
                 href="/study?subject=algebra"
-                className="group inline-flex items-center gap-3 rounded-full bg-[#FF8C69] pl-5 pr-2 py-2 text-sm font-semibold text-white shadow-[0_6px_16px_rgba(255,140,105,0.35)] transition-all duration-200 ease-out hover:bg-[#F57C57] hover:shadow-[0_8px_20px_rgba(255,140,105,0.45)]"
+                className="group inline-flex items-center gap-3 rounded-full bg-[#C84B24] pl-5 pr-2 py-2 text-sm font-semibold text-white shadow-[0_6px_16px_rgba(200,75,36,0.35)] transition-all duration-200 ease-out hover:bg-[#B03E1B] hover:shadow-[0_8px_20px_rgba(176,62,27,0.45)]"
               >
                 <span>Start studying</span>
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#FF8C69] transition-transform duration-200 group-hover:translate-x-0.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#9E3B1B] transition-transform duration-200 group-hover:translate-x-0.5">
                   <ChevronRight className="h-4 w-4" strokeWidth={2.5} />
                 </span>
               </Link>

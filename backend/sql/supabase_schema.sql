@@ -252,3 +252,10 @@ create table if not exists user_settings (
   sidebar_expanded boolean not null default false,
   updated_at timestamptz not null default now()
 );
+
+-- 15. Persistent Study Cache (/adapt & /visuals)
+create table if not exists study_cache (
+  cache_key text primary key,
+  payload jsonb not null,
+  updated_at timestamptz not null default now()
+);

@@ -57,7 +57,7 @@ html[data-dyslexia="on"] textarea,
 html[data-dyslexia="on"] select,
 html[data-dyslexia="on"] button {
   font-family: var(--font-lexend), ui-sans-serif, system-ui, sans-serif;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.055em;
   word-spacing: 0.08em;
   line-height: 1.75;
 }
@@ -105,6 +105,26 @@ html[data-theme="warm"] .border-\[\#F3ECE6\],
 html[data-theme="warm"] .border-\[\#E6E0D4\],
 html[data-theme="warm"] .border-\[\#E5DDD5\] {
   border-color: var(--surface-border) !important;
+}
+
+html[data-theme="warm"] .text-\[\#6B7280\],
+html[data-theme="warm"] .text-\[\#5A6B61\] {
+  color: #4E473F !important;
+}
+
+html[data-theme="warm"] .bg-\[\#FF8C69\] {
+  background-color: #C84B24 !important;
+}
+
+html[data-theme="warm"] .hover\:bg-\[\#F57C57\]:hover,
+html[data-theme="warm"] .hover\:bg-\[\#f07b57\]:hover {
+  background-color: #B03E1B !important;
+}
+
+html[data-theme="warm"] .text-\[\#FF8C69\],
+html[data-theme="warm"] .text-\[\#D56F50\],
+html[data-theme="warm"] .text-\[\#D95D39\] {
+  color: #9E3B1B !important;
 }
 
 /* Balanced Dark Mode Surface & Text Overrides across all existing routes */
@@ -178,6 +198,19 @@ textarea {
 *:focus-visible {
   outline: 2.5px solid #FF8C69;
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* Hide scrollbars cleanly for horizontal pill rows while keeping scrollability */

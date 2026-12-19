@@ -67,33 +67,9 @@ export function FocusStudio() {
   const [ambientMuted, setAmbientMuted] = useState(false);
   const [bellOn, setBellOn] = useState(true);
 
-  const [focusHours, setFocusHours] = useState<number>(() => {
-    if (typeof window === "undefined") return 1.5;
-    try {
-      const raw = window.localStorage.getItem(HOURS_STORAGE_KEY);
-      return raw ? Number(raw) : 1.5;
-    } catch {
-      return 1.5;
-    }
-  });
-
-  const [notes, setNotes] = useState<StickyNote[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const raw = window.localStorage.getItem(NOTES_STORAGE_KEY);
-      return raw
-        ? (JSON.parse(raw) as StickyNote[])
-        : [
-            {
-              id: "n-1",
-              text: "Focus on 1 small sub-topic at a time. No rush!",
-              color: "#D6F3EE",
-            },
-          ];
-    } catch {
-      return [];
-    }
-  });
+  const [focusHours, setFocusHours] = useState<number>(1.5);
+  const [notes, setNotes] = useState<StickyNote[]>([]);
+  const hydratedFocusRef = useRef(false);
   const [newNoteText, setNewNoteText] = useState("");
   const [activeSwatch, setActiveSwatch] = useState(NOTE_COLORS[0].hex);
   const [boardHidden, setBoardHidden] = useState(false);
@@ -103,6 +79,27 @@ export function FocusStudio() {
   const gainNodeRef = useRef<GainNode | null>(null);
 
   useEffect(() => {
+    try {
+      const rawHours = window.localStorage.getItem(HOURS_STORAGE_KEY);
+      if (rawHours) setFocusHours(Number(rawHours));
+      const rawNotes = window.localStorage.getItem(NOTES_STORAGE_KEY);
+      setNotes(
+        rawNotes
+          ? (JSON.parse(rawNotes) as StickyNote[])
+          : [
+              {
+                id: "n-1",
+                text: "Focus on 1 small sub-topic at a time. No rush!",
+                color: "#D6F3EE",
+              },
+            ]
+      );
+    } catch {
+      // ignore
+    } finally {
+      hydratedFocusRef.current = true;
+    }
+
     fetchBackendFocusSessions()
       .then((res) => {
         if (res.total_minutes > 0) {
@@ -113,6 +110,7 @@ export function FocusStudio() {
   }, []);
 
   useEffect(() => {
+    if (!hydratedFocusRef.current) return;
     try {
       window.localStorage.setItem(HOURS_STORAGE_KEY, String(focusHours));
     } catch {
@@ -121,6 +119,7 @@ export function FocusStudio() {
   }, [focusHours]);
 
   useEffect(() => {
+    if (!hydratedFocusRef.current) return;
     try {
       window.localStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify(notes));
     } catch {

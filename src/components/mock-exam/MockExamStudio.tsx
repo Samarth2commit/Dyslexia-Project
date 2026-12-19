@@ -46,6 +46,30 @@ export function MockExamStudio() {
   const [dynamicChapters, setDynamicChapters] = useState<ScienceChapter[]>([]);
   const [examHistory, setExamHistory] = useState<Array<Record<string, unknown>>>([]);
   const [generatedQuestions, setGeneratedQuestions] = useState<Array<Record<string, unknown>>>([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [examError, setExamError] = useState<string | null>(null);
+
+  const availableChapters = useMemo(() => {
+    if (selectedBookId === "science-1") {
+      return SCIENCE1_CHAPTERS.filter((ch) => ch.topics.length > 0);
+    }
+    return dynamicChapters.length > 0
+      ? dynamicChapters
+      : SCIENCE1_CHAPTERS.filter((ch) => ch.topics.length > 0);
+  }, [selectedBookId, dynamicChapters]);
+
+  const [chapterId, setChapterId] = useState<string>(availableChapters[0]?.id ?? "");
+  const activeChapter: ScienceChapter = useMemo(
+    () => availableChapters.find((c) => c.id === chapterId) ?? availableChapters[0],
+    [availableChapters, chapterId]
+  );
+
+  const [topicId, setTopicId] = useState<string>(activeChapter?.topics[0]?.id ?? "");
+  const activeTopic: ScienceTopic = useMemo(
+    () =>
+      activeChapter?.topics.find((t) => t.id === topicId) ?? activeChapter?.topics[0],
+    [activeChapter, topicId]
+  );
 
   useEffect(() => {
     fetchBackendSubjects()
@@ -59,10 +83,7 @@ export function MockExamStudio() {
   }, []);
 
   useEffect(() => {
-    if (selectedBookId === "science-1") {
-      setDynamicChapters([]);
-      return;
-    }
+    if (selectedBookId === "science-1") return;
     let active = true;
     fetchBookStructure(selectedBookId)
       .then((book) => {
@@ -86,28 +107,6 @@ export function MockExamStudio() {
       active = false;
     };
   }, [selectedBookId]);
-
-  const availableChapters = useMemo(() => {
-    if (selectedBookId === "science-1") {
-      return SCIENCE1_CHAPTERS.filter((ch) => ch.topics.length > 0);
-    }
-    return dynamicChapters.length > 0
-      ? dynamicChapters
-      : SCIENCE1_CHAPTERS.filter((ch) => ch.topics.length > 0);
-  }, [selectedBookId, dynamicChapters]);
-
-  const [chapterId, setChapterId] = useState<string>(availableChapters[0]?.id ?? "");
-  const activeChapter: ScienceChapter = useMemo(
-    () => availableChapters.find((c) => c.id === chapterId) ?? availableChapters[0],
-    [availableChapters, chapterId]
-  );
-
-  const [topicId, setTopicId] = useState<string>(activeChapter?.topics[0]?.id ?? "");
-  const activeTopic: ScienceTopic = useMemo(
-    () =>
-      activeChapter?.topics.find((t) => t.id === topicId) ?? activeChapter?.topics[0],
-    [activeChapter, topicId]
-  );
 
   const [mode, setMode] = useState<ExamMode>("mcq");
   const [examPhase, setExamPhase] = useState<"setup" | "generating" | "active">("setup");
@@ -387,7 +386,7 @@ export function MockExamStudio() {
             <h2 className="text-xl sm:text-2xl font-extrabold text-[#111827]">
               Choose Chapter, Topic &amp; Exam Style
             </h2>
-            <p className="text-xs sm:text-sm text-[#6B7280]">
+            <p className="text-xs sm:text-sm text-[#6B7280] max-w-[65ch]">
               We tailor questions from your selected chapter and study progress—nothing launches until you&apos;re ready.
             </p>
           </div>
@@ -720,8 +719,10 @@ export function MockExamStudio() {
                   )}
                   <button
                     type="button"
+                    disabled={isSubmitting}
                     onClick={() => {
-                      setMcqSubmitted(true);
+                      setExamError(null);
+                      setIsSubmitting(true);
                       setTimerRunning(false);
                       submitBackendMockExam({
                         book_id: selectedBookId,
@@ -744,15 +745,33 @@ export function MockExamStudio() {
                         duration_seconds: secondsElapsed,
                       })
                         .then(() => fetchBackendMockExamHistory())
-                        .then((rows) => setExamHistory(rows))
-                        .catch(() => {});
+                        .then((rows) => {
+                          setExamHistory(rows);
+                          setMcqSubmitted(true);
+                        })
+                        .catch(() => {
+                          setMcqSubmitted(true);
+                          setExamError("Couldn't sync exam result to server — showing local score.");
+                        })
+                        .finally(() => {
+                          setIsSubmitting(false);
+                        });
                     }}
-                    className="px-6 py-2.5 rounded-full bg-[#FF8C69] hover:bg-[#f07b57] text-white text-xs font-extrabold shadow-[0_4px_12px_rgba(255,140,105,0.35)] cursor-pointer"
+                    className="px-6 py-2.5 rounded-full bg-[#C84B24] hover:bg-[#B03E1B] text-white text-xs font-extrabold shadow-[0_4px_12px_rgba(200,75,36,0.35)] cursor-pointer disabled:opacity-60 inline-flex items-center gap-2"
                   >
-                    Submit Mock Test
+                    {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    <span>{isSubmitting ? "Grading..." : "Submit Mock Test"}</span>
                   </button>
                 </div>
               </div>
+              {examError && (
+                <div className="rounded-2xl bg-[#FEF2F2] border border-[#FECACA] px-4 py-2.5 flex items-center justify-between text-xs text-[#991B1B]">
+                  <span>{examError}</span>
+                  <button type="button" onClick={() => setExamError(null)} className="font-bold underline">
+                    Dismiss
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </section>

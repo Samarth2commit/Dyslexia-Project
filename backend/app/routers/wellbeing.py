@@ -4,8 +4,10 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import APIRouter
-from pydantic import BaseModel
+from fastapi import APIRouter, Request
+from pydantic import BaseModel, Field
+
+from app.rate_limit import limiter
 
 from app.services.llm_engine import _call_gemini_text
 from app.services.state_store import list_records, upsert_record
@@ -17,7 +19,7 @@ class WellbeingCheckinCreate(BaseModel):
     mood: str
     energy: int = 3
     stress: int = 2
-    note: str = ""
+    note: str = Field(default="", max_length=3000)
     student_id: str = "default"
 
 
@@ -57,7 +59,8 @@ def list_wellbeing_checkins(student_id: str = "default") -> list[dict[str, Any]]
 
 
 @router.post("/checkins")
-def create_wellbeing_checkin(req: WellbeingCheckinCreate) -> dict[str, Any]:
+@limiter.limit("10/minute")
+def create_wellbeing_checkin(request: Request, req: WellbeingCheckinCreate) -> dict[str, Any]:
     advice = _build_gentle_advice(req.mood, req.energy, req.stress, req.note)
     record = {
         "id": f"wb-{uuid.uuid4().hex[:8]}",

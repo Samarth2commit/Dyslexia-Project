@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Any, Literal, Optional
+from typing import Annotated, Any, Literal, Optional
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 from app.routers.progress import get_student_progress
 from app.services.storage import list_book_records, load_book_record
@@ -15,7 +15,7 @@ router = APIRouter(tags=["calendar-and-planner"])
 
 
 class DeadlineCreate(BaseModel):
-    title: str
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
     subject_id: str = "general"
     due_date: str
     priority: Literal["low", "medium", "high"] = "medium"
@@ -32,12 +32,12 @@ class DeadlineUpdate(BaseModel):
 
 
 class PlannerTaskCreate(BaseModel):
-    title: str
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
     subject_id: str = "general"
     chapter_id: str = ""
     scheduled_date: str
-    start_time: str = "09:00"
-    duration_minutes: int = 30
+    start_time: str = Field(default="09:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    duration_minutes: int = Field(default=30, ge=5, le=480)
     tag: Literal["CHAPTER", "PRACTICE", "REVISION", "MOCK"] = "CHAPTER"
     source: str = "manual"
     student_id: str = "default"

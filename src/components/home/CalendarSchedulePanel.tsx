@@ -134,7 +134,7 @@ export function CalendarSchedulePanel() {
             type="button"
             onClick={handlePrevMonth}
             aria-label="Previous month"
-            className="flex h-8 w-8 items-center justify-center rounded-full text-[#4B5563] transition-colors hover:bg-[#FFF2EC] hover:text-[#111827]"
+            className="flex h-8 w-8 max-md:h-11 max-md:w-11 items-center justify-center rounded-full text-[#4B5563] transition-colors hover:bg-[#FFF2EC] hover:text-[#111827]"
           >
             <ChevronLeft className="h-4 w-4" strokeWidth={2.2} />
           </button>
@@ -145,7 +145,7 @@ export function CalendarSchedulePanel() {
             type="button"
             onClick={handleNextMonth}
             aria-label="Next month"
-            className="flex h-8 w-8 items-center justify-center rounded-full text-[#4B5563] transition-colors hover:bg-[#FFF2EC] hover:text-[#111827]"
+            className="flex h-8 w-8 max-md:h-11 max-md:w-11 items-center justify-center rounded-full text-[#4B5563] transition-colors hover:bg-[#FFF2EC] hover:text-[#111827]"
           >
             <ChevronRight className="h-4 w-4" strokeWidth={2.2} />
           </button>
@@ -186,11 +186,11 @@ export function CalendarSchedulePanel() {
                       : undefined
                   }
                   aria-pressed={isSelected}
-                  className={`relative flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold transition-all duration-150 ${
+                  className={`relative flex h-8 w-8 max-md:h-11 max-md:w-11 items-center justify-center rounded-full text-sm font-semibold transition-all duration-150 ${
                     !cell.inCurrentMonth
                       ? "text-[#D1D5DB] cursor-default"
                       : isSelected
-                      ? "bg-[#FF8C69] text-white shadow-[0_4px_10px_rgba(255,140,105,0.4)]"
+                      ? "bg-[#C84B24] text-white shadow-[0_4px_10px_rgba(200,75,36,0.4)]"
                       : "text-[#1F2937] hover:bg-[#FFF2EC]"
                   }`}
                 >
@@ -212,7 +212,7 @@ export function CalendarSchedulePanel() {
         <div className="mt-4 pt-3 border-t border-[#F3ECE6] flex justify-end">
           <Link
             href={`/calendar?date=${selectedDateKey}&view=day`}
-            className="text-xs font-bold text-[#D95D39] hover:underline"
+            className="text-xs font-bold text-[#9E3B1B] hover:underline"
           >
             View full calendar &gt;
           </Link>
@@ -274,7 +274,7 @@ export function CalendarSchedulePanel() {
         <div className="mt-4 pt-3 border-t border-[#F3ECE6] flex justify-end">
           <Link
             href={`/calendar?date=${selectedDateKey}&view=day`}
-            className="text-xs font-bold text-[#D95D39] hover:underline"
+            className="text-xs font-bold text-[#9E3B1B] hover:underline"
           >
             View full calendar &gt;
           </Link>

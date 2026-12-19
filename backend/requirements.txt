@@ -9,3 +9,4 @@ python-dotenv>=1.0.1
 numpy>=1.26.4
 supabase>=2.9.0
 edge-tts>=7.0.0
+slowapi>=0.1.9

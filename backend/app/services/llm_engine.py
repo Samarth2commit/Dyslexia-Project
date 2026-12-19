@@ -108,7 +108,16 @@ def _extract_json_object(raw_text: str) -> dict[str, Any]:
     if cleaned.startswith("```"):
         cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
         cleaned = re.sub(r"\s*```$", "", cleaned)
-    return json.loads(cleaned)
+    cleaned = re.sub(r",\s*([}\]])", r"\1", cleaned)
+    try:
+        return json.loads(cleaned)
+    except json.JSONDecodeError:
+        start = cleaned.find("{")
+        end = cleaned.rfind("}")
+        if start != -1 and end > start:
+            snippet = re.sub(r",\s*([}\]])", r"\1", cleaned[start : end + 1])
+            return json.loads(snippet)
+        raise
 
 
 def _fallback_chapter_from_pages(
@@ -306,9 +315,14 @@ SOURCE TEXTBOOK PAGES:
 {joined_pages}
 """
 
-    raw = _call_gemini_text(prompt, delay_seconds=delay_seconds, response_mime_type="application/json")
-    parsed = _extract_json_object(raw)
-    return ChapterSchema.model_validate(parsed)
+    try:
+        raw = _call_gemini_text(prompt, delay_seconds=delay_seconds, response_mime_type="application/json")
+        parsed = _extract_json_object(raw)
+        return ChapterSchema.model_validate(parsed)
+    except RateLimitPausedError:
+        raise
+    except Exception:
+        return _fallback_chapter_from_pages(book_id, chapter_meta, pages)
 
 
 def answer_rag_question(
