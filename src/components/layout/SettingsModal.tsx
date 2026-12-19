@@ -41,7 +41,7 @@ const THEME_SWATCHES: Array<{
     id: "midnight",
     name: "Midnight Slate",
     desc: "Soft dark, zero halation",
-    dots: ["#16181C", "#202328", "#3B6B96"],
+    dots: ["#0F172A", "#1E293B", "#273449"],
   },
 ];
 
@@ -114,14 +114,17 @@ export function SettingsModal() {
         aria-hidden="true"
       />
 
-      <div className="relative z-10 w-full max-w-2xl max-h-[90dvh] overflow-y-auto overscroll-y-contain rounded-3xl bg-[var(--surface-card)] border border-[var(--surface-border)] p-5 sm:p-7 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl space-y-6 text-[var(--foreground)]">
+      <div
+        data-testid="settings-modal-card"
+        className="relative z-10 w-full max-w-2xl max-h-[90dvh] overflow-y-auto overscroll-y-contain rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-5 sm:p-7 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl space-y-6 text-[var(--text-primary)]"
+      >
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 pb-4 border-b border-[var(--surface-border)]">
+        <div className="flex items-start justify-between gap-3 pb-4 border-b border-[var(--border-subtle)]">
           <div>
             <p className="text-xs font-extrabold uppercase tracking-wider text-[var(--accent-text)]">
               Account, Accessibility &amp; Parent Overview
             </p>
-            <h2 className="text-xl font-extrabold mt-0.5">
+            <h2 className="text-xl font-extrabold text-[var(--text-primary)] mt-0.5">
               Settings &amp; Learning Snapshot
             </h2>
           </div>
@@ -129,33 +132,33 @@ export function SettingsModal() {
             type="button"
             onClick={() => setSettingsOpen(false)}
             aria-label="Close settings"
-            className="p-2 rounded-full bg-[var(--surface-soft)] text-[var(--foreground)] hover:opacity-80"
+            className="p-2 rounded-full bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:opacity-80"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* 1. Profile & Reader Preferences */}
-        <section className="rounded-2xl bg-[var(--surface-soft)]/50 border border-[var(--surface-border)] p-4 space-y-4">
+        <section className="rounded-2xl bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] p-4 space-y-4">
           <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[var(--accent-text)]">
             <User className="w-4 h-4" />
             Profile &amp; Accessibility
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-[var(--muted)] mb-1">
+            <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
               Student Name &amp; Board
             </label>
             <input
               type="text"
               value={studentName}
               onChange={(e) => setStudentName(e.target.value)}
-              className="w-full rounded-xl bg-[var(--surface-card)] border border-[var(--surface-border)] px-3 py-2 text-sm font-semibold text-[var(--foreground)] outline-none"
+              className="w-full rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] px-3 py-2 text-sm font-semibold text-[var(--text-primary)] outline-none"
             />
           </div>
 
           <div className="space-y-2">
-            <span className="block text-xs font-bold text-[var(--muted)]">
+            <span className="block text-xs font-bold text-[var(--text-secondary)]">
               Reading Theme
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -230,8 +233,8 @@ export function SettingsModal() {
         </section>
 
         {/* 2. Personal Learning Progress Snapshot */}
-        <section className="rounded-2xl bg-[var(--surface-soft)]/50 border border-[var(--surface-border)] p-4 space-y-3">
-          <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#FF8C69]">
+        <section className="rounded-2xl bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] p-4 space-y-3">
+          <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[var(--accent-text)]">
             <Award className="w-4 h-4" />
             Personal Learning Progress Snapshot
           </div>
@@ -244,17 +247,17 @@ export function SettingsModal() {
             ].map((stat) => (
               <div
                 key={stat.label}
-                className="rounded-xl bg-[var(--surface-card)] border border-[var(--surface-border)] p-3"
+                className="rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-3"
               >
-                <p className="text-xs font-semibold text-[var(--muted)]">{stat.label}</p>
-                <p className="text-base font-extrabold mt-0.5">{stat.val}</p>
+                <p className="text-xs font-semibold text-[var(--text-secondary)]">{stat.label}</p>
+                <p className="text-base font-extrabold text-[var(--text-primary)] mt-0.5">{stat.val}</p>
               </div>
             ))}
           </div>
         </section>
 
         {/* 3. Parental Control & Parent Progress Report Overview */}
-        <section className="rounded-2xl bg-[var(--surface-soft)]/50 border border-[var(--surface-border)] p-4 space-y-3">
+        <section className="rounded-2xl bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#FF8C69]">
               <ShieldCheck className="w-4 h-4" />
